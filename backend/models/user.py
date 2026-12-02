@@ -14,7 +14,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
-from datetime import date
 from uuid import uuid4
 from .umixin import AppBase
 import enum
@@ -50,7 +49,7 @@ class Profile(AppBase):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     name = Column(String(50), nullable=False, default="User")
-    birthday = Column(Date, default=date(1940, 1, 1))
+    birthday = Column(Date)  # unknown until the user fills it in
     height_cm = Column(Float)
     weight_kg = Column(Float)
     body_fat_percent = Column(Float)
@@ -79,11 +78,12 @@ class VitalSign(AppBase):
     __tablename__ = "vital_sign"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
-    systolic_bp = Column(Integer, nullable=False)
-    diastolic_bp = Column(Integer, nullable=False)
+    # Every measurement is optional, a day may record only some of them
+    systolic_bp = Column(Integer)
+    diastolic_bp = Column(Integer)
     pre_glucose = Column(Integer)
     post_glucose = Column(Integer)
-    heart_rate = Column(Integer, nullable=False)
+    heart_rate = Column(Integer)
     temperature_celsius = Column(Float)
     spo2 = Column(Integer)
     user_id = Column(

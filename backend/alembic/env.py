@@ -56,6 +56,8 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        # SQLite cannot ALTER a column in place; batch mode rebuilds the table
+        render_as_batch=True,
     )
 
     with context.begin_transaction():
@@ -71,6 +73,7 @@ def run_migrations_online() -> None:
             target_metadata=target_metadata,
             compare_type=False,
             compare_server_default=False,
+            render_as_batch=True,
         )
 
         with context.begin_transaction():

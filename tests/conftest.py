@@ -13,6 +13,8 @@ from backend.redis_client import get_redis_client
 from backend.models.user import Goal, User
 from backend.routers.auth import get_current_user
 from uuid import uuid4
+from fnmatch import fnmatchcase
+from types import SimpleNamespace
 
 # Use SQLite in-memory DB (Rebuild on each test run) & build connection/session
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -73,6 +75,108 @@ def auth_client(client):
         db.delete(user)
         db.commit()
         db.close()
+
+
+class FakeRedis:
+    """In-memory stand-in for the Upstash client.
+
+    Covers the methods the app uses: set, setex, get, delete and scan.
+    Expiry is recorded in `ttls` but not enforced.
+    """
+
+    def __init__(self):
+        self.store = {}
+        self.ttls = {}
+
+    async def set(self, key, value, ex=None):
+        self.store[key] = value
+        self.ttls[key] = ex
+
+    async def setex(self, key, seconds, value):
+        self.store[key] = value
+        self.ttls[key] = seconds
+
+    async def get(self, key):
+        return self.store.get(key)
+
+    async def delete(self, *keys):
+        for key in keys:
+            self.store.pop(key, None)
+            self.ttls.pop(key, None)
+
+    async def scan(self, cursor, match="*", count=None):
+        return 0, [k for k in list(self.store) if fnmatchcase(k, match)]
+
+
+class MailOutbox(list):
+    """Collects the OTP emails the app would send."""
+
+    fail = False
+
+    @property
+    def last_otp(self):
+        return self[-1]["otp"]
+
+
+@pytest.fixture(autouse=True)
+def fake_redis():
+    """Every test talks to a fresh fake Redis, never the real one."""
+    fake = FakeRedis()
+    app.dependency_overrides[get_redis_client] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_redis_client, None)
+
+
+@pytest.fixture(autouse=True)
+def mail_outbox(monkeypatch):
+    """Replace SMTP, so no test sends a real email."""
+    outbox = MailOutbox()
+
+    async def fake_send(subject, recipients, template_name, context):
+        if outbox.fail:
+            return False, "mock SMTP failure"
+        outbox.append({
+            "recipients": recipients,
+            "otp": context["otp"],
+        })
+        return True, "Email sent successfully."
+
+    monkeypatch.setattr("backend.routers.auth.send_otp_email", fake_send)
+    return outbox
+
+
+@pytest.fixture()
+def register_user(client, mail_outbox):
+    """Register through the real API; returns (email, token response)."""
+    def _register(email=None):
+        email = email or f"{uuid4().hex[:10]}@example.com"
+        response = client.post(
+            "/api/auth/register-request", json={"email": email}
+        )
+        assert response.status_code == 200, response.text
+        verify = client.post(
+            "/api/auth/verify",
+            params={"mode": "register"},
+            json={
+                "otp": mail_outbox.last_otp,
+                "token": response.json()["token"],
+            },
+        )
+        assert verify.status_code == 200, verify.text
+        return email, verify.json()
+
+    return _register
+
+
+@pytest.fixture()
+def logged_in(register_user):
+    """A user who went through register and verify, with real tokens."""
+    email, tokens = register_user()
+    return SimpleNamespace(
+        email=email,
+        tokens=tokens,
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
 
 
 @pytest.fixture(scope="session")
