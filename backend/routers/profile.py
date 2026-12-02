@@ -89,7 +89,7 @@ async def update_profile(
             user.is_verified = False
             user.email = email
             db.commit()
-            await logout(redis, token)
+            await logout(token, redis)
 
     # Save all the updated fields
     for key, value in user_data.items():
