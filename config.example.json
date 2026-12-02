@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "setup_completed": false,
+  "login": {
+    "passphrase": true,
+    "email_otp": true
+  },
+  "token_store": "localkv",
+  "data_storage": {
+    "engine": "sqlcipher",
+    "path": "data/healthtally.db"
+  },
+  "encryption": {
+    "enabled": true,
+    "kdf": "argon2id",
+    "salt": "generated-by-the-setup-wizard"
+  },
+  "security": {
+    "otp_ttl_minutes": 5,
+    "otp_max_attempts": 3,
+    "lock_minutes": 30
+  }
+}

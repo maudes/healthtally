@@ -81,3 +81,6 @@ tmp/
 .github/.DS_Store
 .github/*_temp/
 .github/*_cache/
+
+# Local user data and settings (HealthTally Phase 2)
+data/
