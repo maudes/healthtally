@@ -1,6 +1,6 @@
 # Phase 2 development plan
 
-Status: in progress (Step 0 and Phase A step 1 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
+Status: in progress (Step 0 and Phase A steps 1-2 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
 
 ## Decisions
 
