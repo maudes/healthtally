@@ -17,14 +17,16 @@ class Base:
 
 
 class TimestampMixin:
+    # The default must be a callable, so it runs for every new row
+    # instead of once when the module is imported
     created_at = Column(
         DateTime,
-        default=datetime.now(timezone.utc),
+        default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
     updated_at = Column(
         DateTime,
-        default=datetime.now(timezone.utc),
+        default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False
     )

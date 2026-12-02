@@ -1,10 +1,8 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, field_validator, Field
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
 from uuid import UUID
 from datetime import datetime
 from backend.schemas.profile import ProfileRead
-from backend.schemas.goal import GoalRead
-from backend.schemas.dailyrecord import DailyRecordRead
-from typing import Optional, List
+from typing import Optional
 
 
 # Shared elements of the User schema; not DB auto-generated
@@ -50,10 +48,9 @@ class UserLogin(BaseModel):
     email: EmailStr
 
 
-# All the merge tables
+# User with the profile. Goals and daily records have their own endpoints
+# (/api/goal, /api/record, /api/history), so they are not loaded here.
 class UserContext(UserRead):
     profile: Optional[ProfileRead] = None
-    daily_records: List[DailyRecordRead] = Field(default_factory=list)
-    goals: Optional[GoalRead] = None
 
     model_config = ConfigDict(from_attributes=True)

@@ -26,6 +26,10 @@ def test_get_profile_creates_defaults(client, logged_in):
     assert body["is_verified"] is True
     assert body["profile"]["name"] == "User"
     assert body["profile"]["gender"] == "Other"
+    # No made-up birthday for a new user
+    assert body["profile"]["birthday"] is None
+    # Goals and records have their own endpoints
+    assert "goals" not in body and "daily_records" not in body
 
 
 def test_update_profile_fields(client, logged_in):
