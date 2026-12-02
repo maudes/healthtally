@@ -1,6 +1,6 @@
 # Phase 2 development plan
 
-Status: agreed, not started. Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
+Status: in progress (Step 0 and Phase A step 1 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
 
 ## Decisions
 
@@ -44,6 +44,7 @@ Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviou
 2. **Token store abstraction.** A small interface with the five methods above. Wrap Upstash Redis as the first implementation. `get_redis_client()` picks the backend from the settings file.
 3. **LocalKV.** Second implementation on SQLite: expiry timestamp column, `scan` via pattern match. Shorter token lifetime in local modes.
 4. **Data engine selection.** `db.py` builds PostgreSQL or SQLite from the settings. Then add SQLCipher for the encrypted option. SQLCipher may need compiling on macOS; try it inside the uv environment first and discuss alternatives if it fails.
+   Also run `alembic upgrade head` at startup for local databases, after copying the database file to a backup, so users never have to run migrations by hand.
 
 ### Phase B: Login and security
 
