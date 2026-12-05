@@ -26,6 +26,11 @@ from backend.schemas.token import TokenResponse
 from backend.services import vault as vault_service
 from backend.services.attempt_limit import AttemptLimiter, TooManyAttempts
 from backend.services.idle_lock import idle_lock
+from backend.services.provisioning import (
+    ProvisionError,
+    ensure_owner,
+    provision,
+)
 from backend.services.jwt_token import (
     create_access_token,
     create_refresh_token,
@@ -35,7 +40,6 @@ from backend.services.token_store import TokenStore
 
 router = APIRouter()
 
-LOCAL_OWNER_EMAIL = "owner@healthtally.local"
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
@@ -64,27 +68,6 @@ def require_localhost(request: Request) -> None:
         raise HTTPException(
             status_code=403, detail="Only available from this computer."
         )
-
-
-def _owner(factory) -> User:
-    """The vault owner: the first account, created if there is none."""
-    session: Session = factory()
-    try:
-        user = (
-            session.query(User)
-            .filter(User.deleted_at.is_(None))
-            .order_by(User.created_at)
-            .first()
-        )
-        if user is None:
-            user = User(email=LOCAL_OWNER_EMAIL, is_verified=True)
-            session.add(user)
-            session.commit()
-            session.refresh(user)
-        session.expunge(user)
-        return user
-    finally:
-        session.close()
 
 
 async def _guarded(
@@ -137,7 +120,7 @@ async def status():
 @router.post("/setup", dependencies=[Depends(require_localhost)])
 async def setup(payload: SetupRequest, factory=Depends(app_db.get_session_factory)):
     config = get_config()
-    if config.vault.configured:
+    if config.vault.configured or config.setup_completed:
         raise HTTPException(status_code=409, detail="A passphrase is already set.")
     try:
         vault, recovery_key, data_key = await asyncio.to_thread(
@@ -154,18 +137,10 @@ async def setup(payload: SetupRequest, factory=Depends(app_db.get_session_factor
         # An emailed code cannot unlock the database or replace the passphrase
         new.login.email_otp = False
         new.data_storage.engine = "sqlcipher"
-        if database_path(new).exists():
-            # Never overwrite or guess the key of an existing file
-            raise HTTPException(
-                status_code=409, detail="A database file already exists."
-            )
-        try:
-            await asyncio.to_thread(app_db.unlock, data_key, new)
-        except EncryptionUnavailable as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
-        await asyncio.to_thread(upgrade_to_head, app_db.engine)
-
-    _owner(factory)
+    try:
+        await provision(config, new, data_key, factory)
+    except ProvisionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
     _save(new)
     return {"recovery_key": recovery_key}
 
@@ -187,7 +162,7 @@ async def login(
         ),
     )
     await _open_database(config, key)
-    user = _owner(factory)
+    user = ensure_owner(factory)
     idle_lock.touch()
     return TokenResponse(
         access_token=await create_access_token(store, {"sub": str(user.id)}),

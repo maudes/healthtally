@@ -27,6 +27,7 @@ else:
             st.Page("pages/login.py", title="Login"),
             st.Page("pages/register.py", title="Register"),
             st.Page("pages/verify.py", title="Verify"),
+            st.Page("pages/setup.py", title="Setup"),
         ]
     }
 
