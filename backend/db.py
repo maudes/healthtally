@@ -18,10 +18,11 @@ engine = None
 SessionLocal = sessionmaker(autocommit=False, autoflush=False)
 
 
-def unlock(key: bytes = None) -> None:
-    """Open the database and attach it to SessionLocal."""
+def unlock(key: bytes = None, config=None) -> None:
+    """Open the database and attach it to SessionLocal. `config` is for
+    setup, which opens the database before the new settings are saved."""
     global engine
-    new_engine = build_engine(get_config(), settings.DATABASE_URL, key)
+    new_engine = build_engine(config or get_config(), settings.DATABASE_URL, key)
     if engine is not None:
         engine.dispose()
     engine = new_engine
@@ -43,6 +44,12 @@ def is_locked() -> bool:
 
 if not needs_key(get_config()):
     unlock()
+
+
+def get_session_factory():
+    """For routes that must open a session themselves, because the
+    database may still be locked when the request arrives."""
+    return SessionLocal
 
 
 def get_db():

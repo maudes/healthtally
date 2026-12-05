@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from backend.models.umixin import Base
-from backend.db import get_db
+from backend.db import get_db, get_session_factory
 from fastapi.testclient import TestClient
 from backend.main import app
 from backend.redis_client import get_redis_client
@@ -46,6 +46,7 @@ def override_get_db():
 
 
 app.dependency_overrides[get_db] = override_get_db
+app.dependency_overrides[get_session_factory] = lambda: TestingSessionLocal
 
 
 @pytest.fixture()
@@ -183,3 +184,15 @@ def logged_in(register_user):
 def redis_client():
     client = get_redis_client()
     return client
+
+
+@pytest.fixture(autouse=True)
+def isolated_config(tmp_path, monkeypatch):
+    """Every test starts from default settings, never the real
+    data/healthtally.config.json of whoever runs the tests."""
+    from backend.config import app_config
+
+    monkeypatch.setenv(
+        app_config.PATH_ENV_VAR, str(tmp_path / "settings" / "config.json")
+    )
+    monkeypatch.setattr(app_config, "_cached", None)
