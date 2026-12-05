@@ -10,6 +10,7 @@ from backend.models.user import User
 from backend.schemas.user import UserCreate, VerifyRequest, UserLogin
 from backend.schemas.token import TokenResponse
 from fastapi.security import OAuth2PasswordBearer
+from backend.config.app_config import get_config
 from backend.db import get_db
 from backend.redis_client import get_redis_client
 from upstash_redis.asyncio import Redis
@@ -42,6 +43,20 @@ from uuid import UUID
 router = APIRouter()
 
 
+def require_email_otp_login() -> None:
+    config = get_config()
+    if not config.email_otp_login_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": (
+                    "Email OTP login is turned off. Use your passphrase."
+                ),
+                "login_method": "passphrase",
+            },
+        )
+
+
 def too_many(exc: TooManyAttempts) -> HTTPException:
     return HTTPException(
         status_code=429,
@@ -60,7 +75,11 @@ async def ensure_not_locked(redis, email: str) -> None:
 
 # Register with OTP
 # response_model is for the output data format; JSONResponse -> None
-@router.post("/register-request", response_model=None)
+@router.post(
+    "/register-request",
+    response_model=None,
+    dependencies=[Depends(require_email_otp_login)],
+)
 async def create_user(
     payload: UserCreate,
     db: Session = Depends(get_db),
@@ -124,7 +143,11 @@ async def create_user(
 
 
 # Login
-@router.post("/login-request", response_model=None)
+@router.post(
+    "/login-request",
+    response_model=None,
+    dependencies=[Depends(require_email_otp_login)],
+)
 async def login(
     payload: UserLogin,
     db: Session = Depends(get_db),
@@ -179,7 +202,11 @@ async def login(
 
 
 # Verify OTP
-@router.post("/verify", response_model=TokenResponse)
+@router.post(
+    "/verify",
+    response_model=TokenResponse,
+    dependencies=[Depends(require_email_otp_login)],
+)
 async def verify_user(
     payload: VerifyRequest,
     mode: Literal["register", "login"],

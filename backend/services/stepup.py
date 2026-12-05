@@ -25,9 +25,10 @@ def required_method(action: str, config: AppConfig) -> str:
         tier = TIERS[action]
     except KeyError:
         raise UnknownAction(action)
-    # Without a passphrase the passphrase tier falls back to email OTP
+    # Without a passphrase the passphrase tier falls back to email OTP,
+    # except for encrypted data, where OTP never stands in for it
     if tier == "passphrase" and not config.vault.configured:
-        return "otp"
+        return "passphrase" if config.encryption.enabled else "otp"
     return tier
 
 

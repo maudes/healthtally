@@ -73,6 +73,8 @@ def test_status_before_setup(client):
         "passphrase_set": False,
         "locked": False,
         "encrypted": False,
+        "email_otp_login": True,
+        "passphrase_login": False,
     }
 
 

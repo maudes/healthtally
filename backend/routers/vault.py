@@ -129,6 +129,8 @@ async def status():
         "passphrase_set": config.vault.configured,
         "locked": config.encryption.enabled and app_db.is_locked(),
         "encrypted": config.encryption.enabled,
+        "email_otp_login": config.email_otp_login_allowed,
+        "passphrase_login": config.vault.configured and config.login.passphrase,
     }
 
 
@@ -149,6 +151,8 @@ async def setup(payload: SetupRequest, factory=Depends(app_db.get_session_factor
     new.login.passphrase = True
     if payload.encrypt:
         new.encryption.enabled = True
+        # An emailed code cannot unlock the database or replace the passphrase
+        new.login.email_otp = False
         new.data_storage.engine = "sqlcipher"
         if database_path(new).exists():
             # Never overwrite or guess the key of an existing file
