@@ -1,6 +1,6 @@
 # Phase 2 development plan
 
-Status: in progress (Step 0 and Phase A steps 1-4 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
+Status: in progress (Step 0 and Phase A done, Phase B step 5 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
 
 ## Decisions
 
@@ -48,7 +48,7 @@ Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviou
 
 ### Phase B: Login and security
 
-5. **Passphrase login.** Argon2id key derivation, recovery key, attempt limits with backoff, idle auto-lock.
+5. **Passphrase login.** Argon2id key derivation, recovery key, attempt limits with backoff, idle auto-lock. Built with key wrapping: one random data key, stored encrypted under the passphrase and under the recovery key, so changing the passphrase never re-encrypts the database. Still open: shorter token lifetime in local modes.
 6. **Email OTP step-up.** Apply the verification tiers from the README (export, import, switch storage, change email). Settle the OTP defaults here: 5 minutes valid, 3 attempts, then a 30 minute lock.
 7. **Encryption bound to the passphrase.** With encryption on, Email OTP cannot replace the passphrase.
 

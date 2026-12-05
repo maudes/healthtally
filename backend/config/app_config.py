@@ -36,16 +36,34 @@ class DataStorageConfig(_Section):
 
 
 class EncryptionConfig(_Section):
+    # True: the database file is encrypted with SQLCipher
     enabled: bool = False
+
+
+class VaultConfig(_Section):
+    """Passphrase login. Nothing here is secret: the data key is stored
+    only in encrypted form, once per way of unlocking (passphrase, recovery
+    key). Argon2id turns the passphrase into the key that unwraps it."""
+
+    configured: bool = False
     kdf: Literal["argon2id"] = "argon2id"
-    # Not secret, but needed to unlock. Created by the setup wizard.
+    time_cost: int = Field(3, ge=1)
+    memory_cost_kib: int = Field(65536, ge=8)
+    parallelism: int = Field(4, ge=1)
     salt: Optional[str] = None
+    wrapped_key: Optional[str] = None
+    recovery_salt: Optional[str] = None
+    recovery_wrapped_key: Optional[str] = None
 
 
 class SecurityConfig(_Section):
     otp_ttl_minutes: int = Field(5, ge=1)
     otp_max_attempts: int = Field(3, ge=1)
     lock_minutes: int = Field(30, ge=1)
+    # Wrong passphrases in a row before the lock
+    passphrase_max_attempts: int = Field(5, ge=1)
+    # Minutes without a request before the vault locks itself; 0 = never
+    idle_lock_minutes: int = Field(15, ge=0)
 
 
 class AppConfig(_Section):
@@ -56,6 +74,7 @@ class AppConfig(_Section):
     token_store: Literal["redis", "localkv"] = "redis"
     data_storage: DataStorageConfig = DataStorageConfig()
     encryption: EncryptionConfig = EncryptionConfig()
+    vault: VaultConfig = VaultConfig()
     security: SecurityConfig = SecurityConfig()
 
 
