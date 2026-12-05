@@ -38,3 +38,6 @@ dev = [
 visual = [
  "pillow",
 ]
+encrypted = [
+    "sqlcipher3>=0.6",
+]

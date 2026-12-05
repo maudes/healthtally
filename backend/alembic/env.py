@@ -13,7 +13,8 @@ from sqlalchemy import pool
 from alembic import context
 from backend.config.settings import settings
 
-print("Loaded DATABASE_URL:", settings.DATABASE_URL)
+from backend.config.app_config import get_config
+from backend.db_engine import resolve_url
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -50,7 +51,7 @@ def run_migrations_offline() -> None:
 
     """
     # url = config.get_main_option("sqlalchemy.url")
-    url = settings.DATABASE_URL
+    url = resolve_url(get_config(), settings.DATABASE_URL)
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -65,9 +66,16 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    connectable = create_engine(settings.DATABASE_URL, poolclass=pool.NullPool)
+    # An encrypted database is migrated by the app after unlock, which hands
+    # over its open connection
+    shared = config.attributes.get("connection")
+    if shared is not None:
+        connectable = None
+    else:
+        url = resolve_url(get_config(), settings.DATABASE_URL)
+        connectable = create_engine(url, poolclass=pool.NullPool)
 
-    with connectable.connect() as connection:
+    def run(connection):
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -75,9 +83,15 @@ def run_migrations_online() -> None:
             compare_server_default=False,
             render_as_batch=True,
         )
-
         with context.begin_transaction():
             context.run_migrations()
+
+    if shared is not None:
+        run(shared)
+        return
+
+    with connectable.connect() as connection:
+        run(connection)
 
 
 """

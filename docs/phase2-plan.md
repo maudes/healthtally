@@ -1,6 +1,6 @@
 # Phase 2 development plan
 
-Status: in progress (Step 0 and Phase A steps 1-3 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
+Status: in progress (Step 0 and Phase A steps 1-4 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
 
 ## Decisions
 
@@ -43,7 +43,7 @@ Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviou
 1. **Config service.** Read and write `data/healthtally.config.json`. No file means Phase 1 behaviour. Add `data/` to `.gitignore`.
 2. **Token store abstraction.** A small interface with the five methods above. Wrap Upstash Redis as the first implementation. `get_redis_client()` picks the backend from the settings file.
 3. **LocalKV.** Second implementation on SQLite: expiry timestamp column, `scan` via pattern match. Shorter token lifetime in local modes.
-4. **Data engine selection.** `db.py` builds PostgreSQL or SQLite from the settings. Then add SQLCipher for the encrypted option. SQLCipher may need compiling on macOS; try it inside the uv environment first and discuss alternatives if it fails.
+4. **Data engine selection.** `db.py` builds PostgreSQL or SQLite from the settings. Then add SQLCipher for the encrypted option. SQLCipher: the `sqlcipher3` package ships prebuilt macOS wheels, so no compiling or brew is needed; it is an optional extra (`uv sync --extra encrypted`).
    Also run `alembic upgrade head` at startup for local databases, after copying the database file to a backup, so users never have to run migrations by hand.
 
 ### Phase B: Login and security
