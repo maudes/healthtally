@@ -168,7 +168,7 @@ st.subheader("Data")
 storage = {"env": "Database from the .env file", "sqlite": "Local SQLite file",
            "sqlcipher": "Local encrypted file"}[current["data_storage"]]
 st.write(f"Storage: **{storage}**")
-st.caption("Switching storage arrives with the FHIR work (Phase D): export from one setup, import into another.")
+st.caption("To move to another storage, export your data here, change the setup, then import it back.")
 
 # ---- Export ----
 st.subheader("Export your data")
@@ -216,7 +216,7 @@ import_kind = st.radio(
     format_func=lambda v: {"json": "HealthTally JSON", "fhir": "FHIR Bundle"}[v],
     key="import_kind",
 )
-uploaded = st.file_uploader("File", type=["json"])
+uploaded = st.file_uploader("File (up to 20 MB)", type=["json"])
 conflict = st.radio(
     "If a day already has a record",
     ["skip", "overwrite"],
