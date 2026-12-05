@@ -15,7 +15,14 @@ from backend.redis_client import get_redis_client
 from upstash_redis.asyncio import Redis
 from backend.services.otp import otp_generator
 from backend.services.smtp import send_otp_email
-from backend.services.redis_otp import store_otp, verify_otp, fetch_otp
+from backend.services.redis_otp import (
+    store_otp,
+    verify_otp,
+    fetch_otp,
+    delete_otp,
+    otp_limiter,
+)
+from backend.services.attempt_limit import TooManyAttempts
 from backend.services.jwt_token import (
     create_otp_token,
     create_access_token,
@@ -33,6 +40,22 @@ from uuid import UUID
 
 # Define a group of auth APIs
 router = APIRouter()
+
+
+def too_many(exc: TooManyAttempts) -> HTTPException:
+    return HTTPException(
+        status_code=429,
+        detail=f"Too many attempts. Try again in {exc.retry_after} seconds.",
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
+async def ensure_not_locked(redis, email: str) -> None:
+    # A locked email gets no new OTP either, or the lock would be pointless
+    try:
+        await otp_limiter(redis, email).check()
+    except TooManyAttempts as exc:
+        raise too_many(exc)
 
 
 # Register with OTP
@@ -59,6 +82,8 @@ async def create_user(
             detail="This email is already registered."
         )
 
+    await ensure_not_locked(redis, payload.email)
+
     # Generate an OTP pwd - services/otp.py
     otp = otp_generator()
 
@@ -76,7 +101,7 @@ async def create_user(
             detail=f"Failed due to {msg}. Please try again."
         )
 
-    # Save the OTP pwd to the redis server with 30mins - services/redis.py
+    # Save the OTP pwd to the redis server (5 minutes) - services/redis.py
     await store_otp(redis, payload.email, otp)
 
     # Create a token to wrap email for verification
@@ -116,6 +141,7 @@ async def login(
                 )
             )
 
+        await ensure_not_locked(redis, payload.email)
         otp = otp_generator()
 
         is_success, msg = await send_otp_email(
@@ -169,12 +195,20 @@ async def verify_user(
 
     otp_email = otp_payload.get("sub")
     await validate_token(redis, otp_payload, "otp", False)
-    await revoke_this_token(redis, payload.token)
+
+    limiter = otp_limiter(redis, otp_email)
+    try:
+        await limiter.check()
+    except TooManyAttempts as exc:
+        raise too_many(exc)
 
     # Fetch stored otp and verify it
     stored_otp = await fetch_otp(redis, otp_email)
 
     if await verify_otp(redis, payload.otp, stored_otp, otp_email):
+        # The token is spent only by a correct OTP, so a typo can be retried
+        await limiter.succeeded()
+        await revoke_this_token(redis, payload.token)
         user = db.query(User).filter(User.email == otp_email).first()
         if mode == "register":
             if user:
@@ -226,10 +260,23 @@ async def verify_user(
         )
 
     else:
+        if await limiter.failed():
+            # Out of attempts: the OTP is dead, the email waits out the lock
+            await delete_otp(redis, otp_email)
+            await revoke_this_token(redis, payload.token)
+            raise too_many(await _remaining(limiter))
         raise HTTPException(
             status_code=400,
             detail="Invalid OTP value. Please retry."
         )
+
+
+async def _remaining(limiter) -> TooManyAttempts:
+    try:
+        await limiter.check()
+    except TooManyAttempts as exc:
+        return exc
+    return TooManyAttempts(1)
 
 
 # Decode the access_token from Header in request body

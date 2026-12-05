@@ -81,6 +81,33 @@ weight_kg = profile.get("weight_kg", 0.0)
 age_value = calculate_age(birthday_str) if birthday_str else 0
 bmi_value = calculate_bmi(height_cm, weight_kg) if height_cm and weight_kg else 0.0
 
+# Extra check: changing the email asks for a code sent to the current email
+pending = st.session_state.get("pending_update")
+if pending:
+    st.info("To change your email, enter the code we just sent to your current email.")
+    code = st.text_input("Verification code", max_chars=8, key="stepup_code")
+    confirm_col, cancel_col = st.columns(2)
+    if confirm_col.button("Confirm change"):
+        check = auto_refresh(
+            "post",
+            f"{API_URL}/api/stepup/verify",
+            json={"action": pending["action"], "otp": code},
+        )
+        if check.status_code == 200:
+            retry = auto_refresh("put", profile_url, json=pending["payload"])
+            st.session_state.pop("pending_update", None)
+            if retry.status_code == 200:
+                st.success("Profile updated. Please log in again with your new email.")
+                for key in ["access_token", "refresh_token", "logged_in"]:
+                    st.session_state.pop(key, None)
+            else:
+                st.error(f"Update failed: {retry.json().get('detail', 'Unknown error')}")
+        else:
+            st.error(check.json().get("detail", "Verification failed"))
+    if cancel_col.button("Cancel"):
+        st.session_state.pop("pending_update", None)
+        st.rerun()
+
 with st.form("profile_form"):
     email = st.text_input("Email", value=profile_data.get("email", ""))
     name = st.text_input("Name", value=profile.get("name", "User"))
@@ -130,6 +157,18 @@ with st.form("profile_form"):
         if update_res.status_code == 200:
             st.success("Profile updated successfully.")
             st.rerun()
+        elif (
+            update_res.status_code == 403
+            and isinstance(update_res.json().get("detail"), dict)
+            and "step_up" in update_res.json()["detail"]
+        ):
+            action = update_res.json()["detail"]["step_up"]["action"]
+            asked = auto_refresh("post", f"{API_URL}/api/stepup/request", json={"action": action})
+            if asked.status_code == 200:
+                st.session_state["pending_update"] = {"action": action, "payload": payload}
+                st.rerun()
+            else:
+                st.error(f"Could not send the code: {asked.json().get('detail', 'Unknown error')}")
         else:
             st.error(f"Update failed: {update_res.json().get('detail', 'Unknown error')}")
 

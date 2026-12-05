@@ -1,17 +1,32 @@
 # from backend.redis_client import get_redis_client
 # from datetime import timedelta
+import hmac
 import logging
+
+from backend.config.app_config import get_config
+from backend.services.attempt_limit import AttemptLimiter
 
 # redis = get_redis_client()
 
-""" Add checking mechanism as below
-MAX_ATTEMPTS = 5 -> locked
-BLOCK_DURATION = timedelta(minutes=30) -> 403
-reset -> once successed, clear the counting
-"""
+# Wrong guesses are counted in services/attempt_limit.py
 
 
-async def store_otp(redis, email: str, otp: str, ttl: int = 1800) -> None:
+def otp_limiter(store, scope: str) -> AttemptLimiter:
+    """Counts wrong OTP guesses for one email (or one step-up action).
+    After otp_max_attempts misses the scope is locked for lock_minutes."""
+    security = get_config().security
+    return AttemptLimiter(
+        store,
+        security,
+        key=f"otp:guard:{scope}",
+        max_attempts=security.otp_max_attempts,
+        backoff=False,
+    )
+
+
+async def store_otp(redis, email: str, otp: str, ttl: int = None) -> None:
+    # Default lifetime comes from the settings file (5 minutes)
+    ttl = ttl or get_config().security.otp_ttl_minutes * 60
     key = f"otp:{email}"
     await redis.set(key, otp, ex=ttl)
     return key
@@ -38,7 +53,7 @@ async def verify_otp(
     if stored_otp is None:
         logging.warning(f"No OTP found for {email}.")
         return False
-    elif stored_otp == otp:
+    elif hmac.compare_digest(stored_otp, otp):
         await delete_otp(redis, email)
         logging.info(f"OTP verified for {email}")
         return True

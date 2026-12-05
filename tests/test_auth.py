@@ -31,9 +31,9 @@ def test_register_request_sends_otp(client, mail_outbox, fake_redis):
     assert len(mail_outbox) == 1
     assert mail_outbox[0]["recipients"] == [email]
     assert len(mail_outbox.last_otp) == 8
-    # The OTP is kept for 30 minutes
+    # The OTP is kept for 5 minutes
     assert fake_redis.store[f"otp:{email}"] == mail_outbox.last_otp
-    assert fake_redis.ttls[f"otp:{email}"] == 1800
+    assert fake_redis.ttls[f"otp:{email}"] == 300
 
 
 def test_register_request_rejects_invalid_email(client, mail_outbox):
@@ -84,6 +84,64 @@ def test_verify_rejects_wrong_otp(client, mail_outbox):
     result = verify(client, "register", wrong, response.json()["token"])
     assert result.status_code == 400
     assert "Invalid OTP" in result.json()["detail"]
+
+
+def wrong_otp(real):
+    return "00000000" if real != "00000000" else "11111111"
+
+
+def test_a_typo_can_be_retried_with_the_same_token(client, mail_outbox):
+    response = client.post(
+        "/api/auth/register-request", json={"email": new_email()}
+    )
+    token = response.json()["token"]
+    real = mail_outbox.last_otp
+
+    assert verify(client, "register", wrong_otp(real), token).status_code == 400
+    # The OTP and its token are still good
+    assert verify(client, "register", real, token).status_code == 200
+
+
+def test_three_wrong_otps_lock_the_email(client, mail_outbox, monkeypatch):
+    from backend.services import attempt_limit
+
+    now = [1000.0]
+    monkeypatch.setattr(attempt_limit, "now", lambda: now[0])
+
+    email = new_email()
+    response = client.post("/api/auth/register-request", json={"email": email})
+    token = response.json()["token"]
+    real = mail_outbox.last_otp
+    bad = wrong_otp(real)
+
+    assert verify(client, "register", bad, token).status_code == 400
+    assert verify(client, "register", bad, token).status_code == 400
+    locked = verify(client, "register", bad, token)  # third miss
+    assert locked.status_code == 429
+    assert int(locked.headers["Retry-After"]) > 25 * 60
+
+    # The real OTP no longer works, and no new one can be requested
+    assert verify(client, "register", real, token).status_code == 401  # token spent
+    again = client.post("/api/auth/register-request", json={"email": email})
+    assert again.status_code == 429
+    assert len(mail_outbox) == 1
+
+    # After the lock a fresh OTP works
+    now[0] += 31 * 60
+    fresh = client.post("/api/auth/register-request", json={"email": email})
+    assert fresh.status_code == 200
+    ok = verify(client, "register", mail_outbox.last_otp, fresh.json()["token"])
+    assert ok.status_code == 200
+
+
+def test_attempts_are_counted_per_email(client, mail_outbox):
+    first = client.post("/api/auth/register-request", json={"email": new_email()})
+    bad = wrong_otp(mail_outbox.last_otp)
+    for _ in range(3):
+        verify(client, "register", bad, first.json()["token"])
+
+    other = client.post("/api/auth/register-request", json={"email": new_email()})
+    assert other.status_code == 200  # someone else is not affected
 
 
 def test_verify_rejects_malformed_otp(client):
