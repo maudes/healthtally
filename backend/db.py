@@ -1,25 +1,53 @@
 # Initiate DB
-from backend.models.umixin import Base
-from sqlalchemy import create_engine
+from fastapi import HTTPException
 from sqlalchemy.orm import sessionmaker
-from backend.config.settings import settings
 
+from backend.config.app_config import get_config
+from backend.config.settings import settings
+from backend.db_engine import (
+    DatabaseLocked,
+    build_engine,
+    needs_key,
+)
 
 DATABASE_URL = settings.DATABASE_URL
 
-# Base = declarative_base()
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False} if settings.is_sqlite else {}
-)
-SessionLocal = sessionmaker(
-    bind=engine,
-    autocommit=False,
-    autoflush=False
-)
+# An encrypted database stays closed until unlock() gets its key
+# (the passphrase login, Phase 2 step 5). Otherwise open it right away.
+engine = None
+SessionLocal = sessionmaker(autocommit=False, autoflush=False)
+
+
+def unlock(key: bytes = None) -> None:
+    """Open the database and attach it to SessionLocal."""
+    global engine
+    new_engine = build_engine(get_config(), settings.DATABASE_URL, key)
+    if engine is not None:
+        engine.dispose()
+    engine = new_engine
+    SessionLocal.configure(bind=engine)
+
+
+def lock() -> None:
+    """Close an encrypted database again (auto-lock, logout)."""
+    global engine
+    if engine is not None:
+        engine.dispose()
+        engine = None
+    SessionLocal.configure(bind=None)
+
+
+def is_locked() -> bool:
+    return engine is None
+
+
+if not needs_key(get_config()):
+    unlock()
 
 
 def get_db():
+    if is_locked():
+        raise HTTPException(status_code=423, detail="Database is locked.")
     db = SessionLocal()
     try:
         yield db
