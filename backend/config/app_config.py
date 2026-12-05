@@ -7,7 +7,13 @@ import tempfile
 from pathlib import Path
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
 
 CONFIG_VERSION = 1
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,6 +82,21 @@ class AppConfig(_Section):
     encryption: EncryptionConfig = EncryptionConfig()
     vault: VaultConfig = VaultConfig()
     security: SecurityConfig = SecurityConfig()
+
+    @model_validator(mode="after")
+    def _encryption_needs_passphrase(self):
+        # The database key is unlocked by the passphrase, so a vault that
+        # encrypts its data cannot also turn passphrase login off
+        if self.encryption.enabled and not self.login.passphrase:
+            raise ValueError("Encryption needs passphrase login")
+        return self
+
+    @property
+    def email_otp_login_allowed(self) -> bool:
+        """Email OTP may sign in only if it is on and the data is not
+        encrypted: an emailed code cannot unlock an encrypted database, and
+        must not be a way around the passphrase."""
+        return self.login.email_otp and not self.encryption.enabled
 
 
 def config_path() -> Path:
