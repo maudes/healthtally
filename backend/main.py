@@ -13,11 +13,12 @@ from backend.config.settings import settings
 from .db import engine, get_db
 from .models.umixin import Base
 from backend.routers import (
-    auth, profile, record, goal, history, chart, vault, stepup
+    auth, profile, record, goal, history, chart, vault, stepup, setup
 )
 from backend.config.app_config import get_config
 from backend.redis_client import get_redis_client
 from backend.services.idle_lock import idle_lock
+from backend.services.setup_gate import setup_gate
 # import .routers all
 # Create the FastAPI app instance
 
@@ -34,6 +35,8 @@ async def lifespan(app: FastAPI):
             await asyncio.sleep(30)
             await idle_lock.check(get_config(), _store_factory)
 
+    if not get_config().setup_completed:
+        setup_gate.issue()  # shown in this console for the wizard
     task = asyncio.create_task(watch_idle())
     yield
     task.cancel()
@@ -54,6 +57,12 @@ async def idle_auto_lock(request: Request, call_next):
         idle_lock.touch()
     return await call_next(request)
 
+
+app.include_router(
+    setup.router,
+    prefix="/api/setup",
+    tags=["Setup"]
+)
 
 app.include_router(
     vault.router,
