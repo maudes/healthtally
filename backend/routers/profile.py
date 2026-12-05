@@ -12,6 +12,7 @@ from backend.schemas.profile import UserProfileUpdate
 from backend.schemas.user import UserContext
 from backend.routers.auth import get_current_user, logout, oauth2_scheme
 from backend.redis_client import get_redis_client
+from backend.services import stepup
 from backend.services.jwt_token import revoke_all_tokens
 from upstash_redis.asyncio import Redis
 from backend.db import get_db
@@ -78,6 +79,15 @@ async def update_profile(
                 detail="Email cannot be empty."
             )
         if email != user.email:
+            # Changing the email needs a fresh check (email OTP)
+            if not await stepup.consume(redis, str(user.id), "change_email"):
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "message": "Extra verification required.",
+                        "step_up": {"action": "change_email", "method": "otp"},
+                    },
+                )
             existing_user = db.query(User).filter(
                 User.email == email
                 ).first()

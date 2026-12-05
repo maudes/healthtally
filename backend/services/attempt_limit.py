@@ -29,18 +29,26 @@ class AttemptLimiter:
         store: TokenStore,
         security: SecurityConfig,
         clock: Optional[Callable[[], float]] = None,
+        *,
+        key: str = KEY,
+        max_attempts: Optional[int] = None,
+        backoff: bool = True,
     ) -> None:
         self.store = store
         self.security = security
+        self.key = key
+        self.max_attempts = max_attempts or security.passphrase_max_attempts
+        # OTP guesses are limited by count only; no growing delay
+        self.backoff = backoff
         self.clock = clock or (lambda: now())
 
     async def _read(self) -> dict:
-        raw = await self.store.get(KEY)
+        raw = await self.store.get(self.key)
         return json.loads(raw) if raw else {"fails": 0, "blocked_until": 0}
 
     async def _write(self, state: dict) -> None:
         ttl = self.security.lock_minutes * 60
-        await self.store.set(KEY, json.dumps(state), ex=ttl)
+        await self.store.set(self.key, json.dumps(state), ex=ttl)
 
     async def check(self) -> None:
         """Call before trying a passphrase, so a blocked guess costs
@@ -50,18 +58,21 @@ class AttemptLimiter:
         if wait > 0:
             raise TooManyAttempts(int(wait) + 1)
 
-    async def failed(self) -> None:
+    async def failed(self) -> bool:
+        """Record a miss. Returns True when this miss caused the lock."""
         state = await self._read()
         state["fails"] += 1
-        if state["fails"] >= self.security.passphrase_max_attempts:
+        locked = state["fails"] >= self.max_attempts
+        if locked:
             state["blocked_until"] = (
                 self.clock() + self.security.lock_minutes * 60
             )
             state["fails"] = 0
-        else:
+        elif self.backoff:
             delay = min(2 ** (state["fails"] - 1), MAX_DELAY_SECONDS)
             state["blocked_until"] = self.clock() + delay
         await self._write(state)
+        return locked
 
     async def succeeded(self) -> None:
-        await self.store.delete(KEY)
+        await self.store.delete(self.key)

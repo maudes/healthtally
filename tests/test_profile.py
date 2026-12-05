@@ -8,6 +8,20 @@ PROFILE = "/api/profile/me"
 PROTECTED = "/api/goal/me"
 
 
+def confirm_email_change(client, headers, mail_outbox):
+    """Pass the email OTP check that changing the email needs."""
+    asked = client.post(
+        "/api/stepup/request", headers=headers, json={"action": "change_email"}
+    )
+    assert asked.status_code == 200
+    done = client.post(
+        "/api/stepup/verify",
+        headers=headers,
+        json={"action": "change_email", "otp": mail_outbox.last_otp},
+    )
+    assert done.status_code == 200
+
+
 def new_email():
     return f"{uuid4().hex[:10]}@example.com"
 
@@ -66,8 +80,25 @@ def test_update_profile_rejects_bad_gender(client, logged_in):
     assert response.status_code == 422
 
 
-def test_change_email_unverifies_and_signs_out(client, logged_in):
+def test_change_email_needs_extra_verification(client, logged_in):
+    response = client.put(
+        PROFILE, headers=logged_in.headers, json={"email": new_email()}
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"]["step_up"] == {
+        "action": "change_email",
+        "method": "otp",
+    }
+    # Nothing changed
+    me = client.get(PROFILE, headers=logged_in.headers).json()
+    assert me["email"] == logged_in.email
+
+
+def test_change_email_unverifies_and_signs_out(
+    client, logged_in, mail_outbox
+):
     new = new_email()
+    confirm_email_change(client, logged_in.headers, mail_outbox)
     response = client.put(
         PROFILE, headers=logged_in.headers, json={"email": new}
     )
@@ -81,8 +112,11 @@ def test_change_email_unverifies_and_signs_out(client, logged_in):
     assert after.status_code == 401
 
 
-def test_change_email_to_taken_address(client, logged_in, register_user):
+def test_change_email_to_taken_address(
+    client, logged_in, register_user, mail_outbox
+):
     other_email, _ = register_user()
+    confirm_email_change(client, logged_in.headers, mail_outbox)
     response = client.put(
         PROFILE, headers=logged_in.headers, json={"email": other_email}
     )

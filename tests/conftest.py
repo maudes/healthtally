@@ -143,6 +143,7 @@ def mail_outbox(monkeypatch):
         return True, "Email sent successfully."
 
     monkeypatch.setattr("backend.routers.auth.send_otp_email", fake_send)
+    monkeypatch.setattr("backend.routers.stepup.send_otp_email", fake_send)
     return outbox
 
 

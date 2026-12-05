@@ -13,7 +13,7 @@ from backend.config.settings import settings
 from .db import engine, get_db
 from .models.umixin import Base
 from backend.routers import (
-    auth, profile, record, goal, history, chart, vault
+    auth, profile, record, goal, history, chart, vault, stepup
 )
 from backend.config.app_config import get_config
 from backend.redis_client import get_redis_client
@@ -59,6 +59,12 @@ app.include_router(
     vault.router,
     prefix="/api/vault",
     tags=["Vault"]
+)
+
+app.include_router(
+    stepup.router,
+    prefix="/api/stepup",
+    tags=["StepUp"]
 )
 
 app.include_router(
