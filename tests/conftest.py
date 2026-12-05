@@ -203,3 +203,20 @@ def isolated_config(tmp_path, monkeypatch):
         app_config.PATH_ENV_VAR, str(tmp_path / "settings" / "config.json")
     )
     monkeypatch.setattr(app_config, "_cached", None)
+
+
+@pytest.fixture()
+def stepup_grant(client, mail_outbox):
+    """Pass the email OTP check for an action (a single-use grant)."""
+    def _grant(headers, action):
+        asked = client.post(
+            "/api/stepup/request", headers=headers, json={"action": action}
+        )
+        assert asked.status_code == 200, asked.text
+        done = client.post(
+            "/api/stepup/verify",
+            headers=headers,
+            json={"action": action, "otp": mail_outbox.last_otp},
+        )
+        assert done.status_code == 200, done.text
+    return _grant

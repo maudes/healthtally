@@ -1,6 +1,6 @@
 # Phase 2 development plan
 
-Status: in progress (Step 0 and Phase A done, Phase B done (steps 5-7), Phase C done (steps 8-9)). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
+Status: in progress (Step 0 and Phase A done, Phase B done (steps 5-7), Phase C done (steps 8-9), Phase D JSON export/import done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
 
 ## Decisions
 
@@ -59,7 +59,7 @@ Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviou
 
 ### Phase D: FHIR (can run in parallel after step 4)
 
-10. **JSON export/import, then FHIR Bundle.** Observation resources for blood pressure, heart rate, temperature, SpO2 and glucose, with codes checked against the official tables, using `fhir.resources`. Export and import go through the step 6 verification.
+10. **JSON export/import, then FHIR Bundle.** (JSON done: `/api/exchange/export/json` and `/import/json`, both behind step-up; import checks the whole file first, writes all or nothing, skips or overwrites days that already exist, applies profile and goal only when asked. FHIR Bundle is next.) Observation resources for blood pressure, heart rate, temperature, SpO2 and glucose, with codes checked against the official tables, using `fhir.resources`. Export and import go through the step 6 verification.
 
 ## Throughout
 

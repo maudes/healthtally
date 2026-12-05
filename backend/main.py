@@ -14,7 +14,7 @@ from .db import engine, get_db
 from .models.umixin import Base
 from backend.routers import (
     auth, profile, record, goal, history, chart, vault, stepup, setup,
-    settings as settings_router,
+    settings as settings_router, exchange,
 )
 from backend.config.app_config import get_config
 from backend.redis_client import get_redis_client
@@ -58,6 +58,12 @@ async def idle_auto_lock(request: Request, call_next):
         idle_lock.touch()
     return await call_next(request)
 
+
+app.include_router(
+    exchange.router,
+    prefix="/api/exchange",
+    tags=["ExportImport"]
+)
 
 app.include_router(
     settings_router.router,

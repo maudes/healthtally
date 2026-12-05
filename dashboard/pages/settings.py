@@ -1,6 +1,8 @@
 # dashboard/pages/settings.py
 # Settings: login methods, passphrase, token store. Only the owner (the
 # first account) may change them, and some changes ask for an extra check.
+import json
+
 import requests
 import streamlit as st
 from api_config import API_URL
@@ -166,4 +168,62 @@ st.subheader("Data")
 storage = {"env": "Database from the .env file", "sqlite": "Local SQLite file",
            "sqlcipher": "Local encrypted file"}[current["data_storage"]]
 st.write(f"Storage: **{storage}**")
-st.caption("Switching storage, export and import arrive with the FHIR work (Phase D).")
+st.caption("Switching storage arrives with the FHIR work (Phase D): export from one setup, import into another.")
+
+# ---- Export ----
+st.subheader("Export your data")
+st.caption("A JSON file with your profile, goal and daily records. It asks for a code first.")
+
+
+def run_export():
+    out = call("get", "/api/exchange/export/json")
+    if out.status_code == 200:
+        st.session_state["export_bytes"] = out.content
+        st.rerun()
+    else:
+        st.error(detail_text(out))
+
+
+verified("export", "Prepare export", "export", run_export)
+if st.session_state.get("export_bytes"):
+    st.download_button(
+        "Download JSON",
+        st.session_state["export_bytes"],
+        file_name="healthtally-export.json",
+        mime="application/json",
+    )
+    st.caption("Keep this file private: it holds your health data unencrypted.")
+
+# ---- Import ----
+st.subheader("Import data")
+uploaded = st.file_uploader("HealthTally JSON file", type=["json"])
+conflict = st.radio(
+    "If a day already has a record",
+    ["skip", "overwrite"],
+    format_func=lambda v: {"skip": "Keep my current record", "overwrite": "Replace it with the file"}[v],
+)
+with_profile = st.checkbox("Also replace my profile and goal with the ones in the file")
+
+
+def run_import():
+    try:
+        body = json.loads(uploaded.getvalue())
+    except ValueError:
+        st.error("That file is not valid JSON.")
+        return
+    out = call(
+        "post",
+        f"/api/exchange/import/json?on_conflict={conflict}&apply_profile={str(with_profile).lower()}",
+        body,
+    )
+    if out.status_code == 200:
+        r = out.json()
+        st.success(f"Imported: {r['created']} new, {r['updated']} replaced, {r['skipped']} skipped.")
+    elif out.status_code == 422:
+        st.error("The file does not look like a HealthTally export. Nothing was imported.")
+    else:
+        st.error(detail_text(out))
+
+
+if uploaded is not None:
+    verified("import", "Import file", "import", run_import)
