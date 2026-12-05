@@ -13,7 +13,8 @@ from backend.config.settings import settings
 from .db import engine, get_db
 from .models.umixin import Base
 from backend.routers import (
-    auth, profile, record, goal, history, chart, vault, stepup, setup
+    auth, profile, record, goal, history, chart, vault, stepup, setup,
+    settings as settings_router,
 )
 from backend.config.app_config import get_config
 from backend.redis_client import get_redis_client
@@ -57,6 +58,12 @@ async def idle_auto_lock(request: Request, call_next):
         idle_lock.touch()
     return await call_next(request)
 
+
+app.include_router(
+    settings_router.router,
+    prefix="/api/settings",
+    tags=["Settings"]
+)
 
 app.include_router(
     setup.router,

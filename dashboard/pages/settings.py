@@ -1,0 +1,169 @@
+# dashboard/pages/settings.py
+# Settings: login methods, passphrase, token store. Only the owner (the
+# first account) may change them, and some changes ask for an extra check.
+import requests
+import streamlit as st
+from api_config import API_URL
+
+st.set_page_config(page_title="Settings")
+st.title("Settings")
+
+if not st.session_state.get("logged_in") or not st.session_state.get("access_token"):
+    st.warning("You must be logged in to access this page.")
+    st.stop()
+
+
+def call(method, path, json=None):
+    headers = {"Authorization": f"Bearer {st.session_state['access_token']}"}
+    return requests.request(
+        method, f"{API_URL}{path}", headers=headers, json=json, timeout=60
+    )
+
+
+def detail_text(res):
+    detail = res.json().get("detail", "Something went wrong")
+    if isinstance(detail, dict):
+        return detail.get("message", str(detail))
+    return str(detail)
+
+
+def verified(action, label, key, run):
+    """A button that first runs the extra check the action needs (email code
+    or passphrase), then calls run()."""
+    pending = f"pending_{key}"
+    if st.button(label, key=f"go_{key}"):
+        asked = call("post", "/api/stepup/request", {"action": action})
+        if asked.status_code != 200:
+            st.error(detail_text(asked))
+        elif asked.json()["method"] == "session":
+            run()
+        else:
+            st.session_state[pending] = asked.json()["method"]
+
+    method = st.session_state.get(pending)
+    if not method:
+        return
+    if method == "otp":
+        st.info("We sent a code to your email. Enter it to continue.")
+        proof = st.text_input("Email code", max_chars=8, key=f"proof_{key}")
+        body = {"action": action, "otp": proof}
+    else:
+        st.info("Enter your current passphrase to continue.")
+        proof = st.text_input("Passphrase", type="password", key=f"proof_{key}")
+        body = {"action": action, "passphrase": proof}
+    if st.button("Confirm", key=f"confirm_{key}"):
+        checked = call("post", "/api/stepup/verify", body)
+        if checked.status_code == 200:
+            del st.session_state[pending]
+            run()
+        elif checked.status_code == 429:
+            st.error(f"Too many attempts. Try again in {checked.headers.get('Retry-After', 'a while')} seconds.")
+        else:
+            st.error(detail_text(checked))
+
+
+res = call("get", "/api/settings/")
+if res.status_code == 403:
+    st.info("Only the owner of this installation can change the settings.")
+    st.stop()
+if res.status_code != 200:
+    st.error("Could not load the settings.")
+    st.stop()
+current = res.json()
+
+# Recovery key from a passphrase set here, shown once
+recovery = st.session_state.get("settings_recovery_key")
+if recovery:
+    st.warning("Save this recovery key now. It is not shown again.")
+    st.code(recovery)
+    if st.button("I saved it"):
+        del st.session_state["settings_recovery_key"]
+        st.rerun()
+
+# ---- Login ----
+st.subheader("Login")
+if current["passphrase_set"]:
+    passphrase_login = st.checkbox("Passphrase login", value=current["login"]["passphrase"])
+else:
+    passphrase_login = False
+    st.caption("Passphrase login is off. Set a passphrase below to turn it on.")
+if current["encrypted"]:
+    st.caption("Your data is encrypted, so login is passphrase only.")
+    email_login = False
+else:
+    email_login = st.checkbox("Email OTP login", value=current["login"]["email_otp"])
+
+
+def save_login():
+    out = call("post", "/api/settings/login-methods", {
+        "passphrase_login": passphrase_login, "email_otp_login": email_login,
+    })
+    if out.status_code == 200:
+        st.success("Login methods updated.")
+    else:
+        st.error(detail_text(out))
+
+
+if not current["encrypted"]:
+    verified("change_login_methods", "Save login methods", "login", save_login)
+
+# ---- Passphrase ----
+st.subheader("Passphrase")
+if current["passphrase_set"]:
+    with st.form("change_passphrase"):
+        old = st.text_input("Current passphrase", type="password")
+        new = st.text_input("New passphrase (at least 10 characters)", type="password")
+        if st.form_submit_button("Change passphrase"):
+            out = call("post", "/api/vault/change-passphrase", {
+                "current_passphrase": old, "new_passphrase": new,
+            })
+            if out.status_code == 200:
+                st.success("Passphrase changed.")
+            elif out.status_code == 429:
+                st.error(f"Too many attempts. Try again in {out.headers.get('Retry-After', 'a while')} seconds.")
+            else:
+                st.error(detail_text(out))
+else:
+    first = st.text_input("Choose a passphrase (at least 10 characters)", type="password")
+    again = st.text_input("Repeat the passphrase", type="password")
+
+    def save_first():
+        if first != again:
+            st.error("The two passphrases are different.")
+            return
+        out = call("post", "/api/settings/passphrase", {"passphrase": first})
+        if out.status_code == 200:
+            st.session_state["settings_recovery_key"] = out.json()["recovery_key"]
+            st.rerun()
+        else:
+            st.error(detail_text(out))
+
+    verified("change_login_methods", "Set passphrase", "first", save_first)
+
+# ---- Email ----
+st.subheader("Email")
+st.write(f"Current email: `{current['email']}`")
+st.caption("Change it on the My Profile page. It asks for a code first.")
+
+# ---- Token store ----
+st.subheader("Where logins are remembered")
+names = {"redis": "Cloud Redis", "localkv": "Local file"}
+target = st.selectbox(
+    "Token store", list(names), format_func=names.get,
+    index=list(names).index(current["token_store"]),
+)
+if st.button("Switch token store"):
+    out = call("post", "/api/settings/token-store", {"token_store": target})
+    if out.status_code == 200:
+        for key in ["access_token", "refresh_token", "logged_in"]:
+            st.session_state.pop(key, None)
+        st.success("Switched. Please log in again.")
+    else:
+        st.error(detail_text(out))
+
+# ---- Data ----
+st.subheader("Data")
+storage = {"env": "Database from the .env file", "sqlite": "Local SQLite file",
+           "sqlcipher": "Local encrypted file"}[current["data_storage"]]
+st.write(f"Storage: **{storage}**")
+st.caption("Switching storage, export and import arrive with the FHIR work (Phase D).")

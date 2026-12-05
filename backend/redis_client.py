@@ -27,13 +27,16 @@ def _local() -> TokenStore:
     return _localkv
 
 
-def get_token_store() -> TokenStore:
-    backend = get_config().token_store
+def build_token_store(backend: str) -> TokenStore:
     if backend == "redis":
         return _upstash()
     if backend == "localkv":
         return _local()
     raise ValueError(f"Unknown token store '{backend}'")
+
+
+def get_token_store() -> TokenStore:
+    return build_token_store(get_config().token_store)
 
 
 def get_redis_client() -> TokenStore:
