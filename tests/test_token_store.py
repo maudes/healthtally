@@ -1,5 +1,4 @@
 # Token store contract and backend selection
-import pytest
 from upstash_redis.asyncio import Redis
 
 from backend import redis_client
@@ -34,7 +33,13 @@ def test_default_config_uses_redis(monkeypatch):
     assert isinstance(redis_client.get_redis_client(), Redis)
 
 
-def test_localkv_is_not_silently_replaced_by_the_cloud(monkeypatch):
+def test_localkv_is_chosen_by_config(monkeypatch, tmp_path):
+    from backend.services.localkv import LocalKV
+
+    monkeypatch.setattr(redis_client, "ROOT", tmp_path)
+    monkeypatch.setattr(redis_client, "_localkv", None)
     use_config(monkeypatch, token_store="localkv")
-    with pytest.raises(NotImplementedError):
-        redis_client.get_token_store()
+    store = redis_client.get_token_store()
+    assert isinstance(store, LocalKV)
+    assert redis_client.get_token_store() is store  # one shared instance
+    assert (tmp_path / "data" / "localkv.db").exists()
