@@ -27,6 +27,7 @@ dependencies = [
     "matplotlib>=3.10.6",
     "argon2-cffi>=23.1",
     "cryptography>=42",
+    "fhir-resources>=8.0",
 ]
 
 [project.optional-dependencies]
