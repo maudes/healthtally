@@ -1,6 +1,6 @@
 # Phase 2 development plan
 
-Status: in progress (Step 0 and Phase A done, Phase B done (steps 5-7), Phase C step 8 done). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
+Status: in progress (Step 0 and Phase A done, Phase B done (steps 5-7), Phase C done (steps 8-9)). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
 
 ## Decisions
 
@@ -55,7 +55,7 @@ Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviou
 ### Phase C: Interface
 
 8. **Setup wizard.** (Done: `/api/setup`, one-time code printed in the server console, `dashboard/pages/setup.py`, passphrase login on the dashboard login page. Presets: local_vault = passphrase + encrypted SQLite + LocalKV; cloud = Phase 1; hybrid = both logins + plain SQLite + LocalKV; advanced = pick each.) Localhost only, one-time code, closes after use. Presets: Local vault, Cloud connected, Hybrid, Advanced.
-9. **Settings page.** Change login, passphrase, email, token store, data storage. Entry points for export and import.
+9. **Settings page.** (Done: `/api/settings` and `dashboard/pages/settings.py` for login methods, first passphrase, token store; change passphrase and change email reuse the existing endpoints. Owner only. Switching data storage moves rows between databases, so it ships with Phase D as export then import, not as a separate copy tool.) Change login, passphrase, email, token store, data storage. Entry points for export and import.
 
 ### Phase D: FHIR (can run in parallel after step 4)
 

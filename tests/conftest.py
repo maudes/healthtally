@@ -50,6 +50,12 @@ app.dependency_overrides[get_session_factory] = lambda: TestingSessionLocal
 
 
 @pytest.fixture()
+def session_factory():
+    """Sessions on the shared test database, for tests that touch rows."""
+    return TestingSessionLocal
+
+
+@pytest.fixture()
 def client():
     return TestClient(app)
 
