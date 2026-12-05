@@ -175,10 +175,24 @@ st.subheader("Export your data")
 st.caption("A JSON file with your profile, goal and daily records. It asks for a code first.")
 
 
+export_kind = st.radio(
+    "Format",
+    ["json", "fhir"],
+    format_func=lambda v: {
+        "json": "HealthTally JSON (everything)",
+        "fhir": "FHIR Bundle (vital signs only, for other health apps)",
+    }[v],
+    key="export_kind",
+)
+
+
 def run_export():
-    out = call("get", "/api/exchange/export/json")
+    out = call("get", f"/api/exchange/export/{export_kind}")
     if out.status_code == 200:
         st.session_state["export_bytes"] = out.content
+        st.session_state["export_name"] = (
+            "healthtally-export.json" if export_kind == "json" else "healthtally-fhir.json"
+        )
         st.rerun()
     else:
         st.error(detail_text(out))
@@ -187,22 +201,33 @@ def run_export():
 verified("export", "Prepare export", "export", run_export)
 if st.session_state.get("export_bytes"):
     st.download_button(
-        "Download JSON",
+        "Download file",
         st.session_state["export_bytes"],
-        file_name="healthtally-export.json",
+        file_name=st.session_state.get("export_name", "healthtally-export.json"),
         mime="application/json",
     )
     st.caption("Keep this file private: it holds your health data unencrypted.")
 
 # ---- Import ----
 st.subheader("Import data")
-uploaded = st.file_uploader("HealthTally JSON file", type=["json"])
+import_kind = st.radio(
+    "File type",
+    ["json", "fhir"],
+    format_func=lambda v: {"json": "HealthTally JSON", "fhir": "FHIR Bundle"}[v],
+    key="import_kind",
+)
+uploaded = st.file_uploader("File", type=["json"])
 conflict = st.radio(
     "If a day already has a record",
     ["skip", "overwrite"],
     format_func=lambda v: {"skip": "Keep my current record", "overwrite": "Replace it with the file"}[v],
 )
-with_profile = st.checkbox("Also replace my profile and goal with the ones in the file")
+with_profile = (
+    st.checkbox("Also replace my profile and goal with the ones in the file")
+    if import_kind == "json" else False
+)
+if import_kind == "fhir":
+    st.caption("A FHIR file only carries vital signs. Your daily log and profile are never changed.")
 
 
 def run_import():
@@ -211,16 +236,15 @@ def run_import():
     except ValueError:
         st.error("That file is not valid JSON.")
         return
-    out = call(
-        "post",
-        f"/api/exchange/import/json?on_conflict={conflict}&apply_profile={str(with_profile).lower()}",
-        body,
-    )
+    query = f"on_conflict={conflict}"
+    if import_kind == "json":
+        query += f"&apply_profile={str(with_profile).lower()}"
+    out = call("post", f"/api/exchange/import/{import_kind}?{query}", body)
     if out.status_code == 200:
         r = out.json()
         st.success(f"Imported: {r['created']} new, {r['updated']} replaced, {r['skipped']} skipped.")
     elif out.status_code == 422:
-        st.error("The file does not look like a HealthTally export. Nothing was imported.")
+        st.error(f"The file does not look like a valid {import_kind.upper()} file. Nothing was imported.")
     else:
         st.error(detail_text(out))
 

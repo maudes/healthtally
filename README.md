@@ -73,7 +73,7 @@ Where no passphrase exists (email-only setup), the passphrase tier falls back to
 
 ## Tech Stack and Architecture
 
-🟢 marks Phase 1 and 🟣 marks Phase 2. Phase 2 is built on top of Phase 1. The local-first revamp (config service, LocalKV, SQLite + SQLCipher, passphrase login, email OTP step-up, setup wizard, settings page) and JSON export and import are implemented; FHIR Bundle import and export is not yet. See [docs/phase2-plan.md](docs/phase2-plan.md) for progress.
+🟢 marks Phase 1 and 🟣 marks Phase 2. Phase 2 is built on top of Phase 1. The local-first revamp (config service, LocalKV, SQLite + SQLCipher, passphrase login, email OTP step-up, setup wizard, settings page) and JSON and FHIR Bundle export and import are implemented. See [docs/phase2-plan.md](docs/phase2-plan.md) for progress.
 
 | Category | Technologies |
 |----------|--------------|
