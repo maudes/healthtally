@@ -8,17 +8,9 @@ from api_config import API_URL
 st.set_page_config(page_title="Setup")
 st.title("Set up HealthTally")
 
-try:
-    status = requests.get(f"{API_URL}/api/setup/status", timeout=5).json()
-except requests.RequestException:
-    st.error("Cannot reach the HealthTally server.")
-    st.stop()
-
-if status.get("setup_completed"):
-    st.success("Setup is finished. Go to the Login page.")
-    st.stop()
-
-# The recovery key is shown once, right after setup
+# The recovery key is shown once, right after setup. This comes first:
+# the setup is already finished by then, and the next check would stop the
+# page before the key could be shown.
 recovery_key = st.session_state.get("new_recovery_key")
 if recovery_key:
     st.success("Setup finished.")
@@ -30,6 +22,16 @@ if recovery_key:
     if st.button("I saved it"):
         del st.session_state["new_recovery_key"]
         st.rerun()
+    st.stop()
+
+try:
+    status = requests.get(f"{API_URL}/api/setup/status", timeout=5).json()
+except requests.RequestException:
+    st.error("Cannot reach the HealthTally server.")
+    st.stop()
+
+if status.get("setup_completed"):
+    st.success("Setup is finished. Go to the Login page.")
     st.stop()
 
 presets = {p["id"]: p for p in status["presets"]}
