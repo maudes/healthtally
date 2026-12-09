@@ -202,22 +202,22 @@ The page is called Profile & Settings and has three tabs. Settings are owner-onl
 
 ```mermaid
 flowchart TB
-    subgraph Profile["Tab: Profile"]
-        direction LR
-        R["Name, birthday, body data"]:::sess
-        M["Email change"]:::otp
-        Z["Delete account"]:::sess
+    subgraph Data["Tab: Data"]
+        direction TB
+        S["Data storage<br/>shown; moving = export, then import"]:::sess
+        X["Export and import<br/>JSON or FHIR"]:::otp
     end
     subgraph Security["Tab: Login and security"]
-        direction LR
+        direction TB
         L["Login methods<br/>add or remove"]:::pass
         P["Passphrase<br/>change, new key"]:::pass
         T["Token store<br/>switch, signs out"]:::sess
     end
-    subgraph Data["Tab: Data"]
-        direction LR
-        S["Data storage<br/>shown; moving = export, then import"]:::sess
-        X["Export and import<br/>JSON or FHIR"]:::otp
+    subgraph Profile["Tab: Profile"]
+        direction TB
+        R["Name, birthday, body data"]:::sess
+        M["Email change"]:::otp
+        Z["Delete account"]:::sess
     end
 
     classDef otp fill:#FAECE7,stroke:#993C1D,color:#712B13
