@@ -12,8 +12,7 @@ from backend.config.settings import settings
 from backend.db_engine import EncryptionUnavailable, database_path, needs_key
 from backend.migrate import upgrade_to_head
 from backend.models.user import User
-
-LOCAL_OWNER_EMAIL = "owner@healthtally.local"
+from backend.schemas.profile import LOCAL_OWNER_EMAIL
 
 
 class ProvisionError(Exception):

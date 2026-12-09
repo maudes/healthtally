@@ -191,3 +191,34 @@ def test_delete_account_removes_related_data(client, logged_in):
         assert db.query(User).filter(User.id == user.id).one().deleted_at
     finally:
         db.close()
+
+
+def test_local_owner_placeholder_email_is_readable_and_keepable(client, logged_in, session_factory):
+    # A local vault set up without an address stores a .local placeholder,
+    # which the email validator rejects. The profile must still load and save.
+    from backend.models.user import User
+    from backend.schemas.profile import LOCAL_OWNER_EMAIL
+
+    db = session_factory()
+    try:
+        user = db.query(User).filter(User.email == logged_in.email).one()
+        user.email = LOCAL_OWNER_EMAIL
+        db.commit()
+    finally:
+        db.close()
+
+    got = client.get(PROFILE, headers=logged_in.headers)
+    assert got.status_code == 200
+    assert got.json()["email"] == LOCAL_OWNER_EMAIL
+
+    saved = client.put(
+        PROFILE, headers=logged_in.headers,
+        json={"email": LOCAL_OWNER_EMAIL, "name": "Maude"},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["profile"]["name"] == "Maude"
+
+
+def test_update_rejects_a_bad_email(client, logged_in):
+    response = client.put(PROFILE, headers=logged_in.headers, json={"email": "not-an-email"})
+    assert response.status_code == 422
