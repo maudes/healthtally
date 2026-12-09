@@ -31,7 +31,7 @@ except requests.RequestException:
     st.stop()
 
 if status.get("setup_completed"):
-    st.success("Setup is finished. Go to the Login page.")
+    st.success("Setup is finished. Go to Sign in.")
     st.stop()
 
 presets = {p["id"]: p for p in status["presets"]}

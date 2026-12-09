@@ -1,7 +1,9 @@
 from datetime import date
 
+import requests
 import streamlit as st
 import common
+from api_config import API_URL
 
 # 初始化登入狀態
 if "logged_in" not in st.session_state:
@@ -27,14 +29,16 @@ if st.session_state.logged_in:
         ]
     }
 else:
-    pages = {
-        "Pages": [
-            st.Page("pages/login.py", title="Login"),
-            st.Page("pages/register.py", title="Register"),
-            st.Page("pages/verify.py", title="Verify"),
-            st.Page("pages/setup.py", title="Setup"),
-        ]
-    }
+    # First run: offer the setup page until the wizard has been used
+    try:
+        setup_done = requests.get(f"{API_URL}/api/setup/status", timeout=3).json().get("setup_completed", True)
+    except (requests.RequestException, ValueError):
+        setup_done = True
+    entries = [st.Page("pages/login.py", title="Sign in", icon=":material/login:")]
+    # keep it while the recovery key is still on screen
+    if not setup_done or st.session_state.get("new_recovery_key"):
+        entries.append(st.Page("pages/setup.py", title="Set up", icon=":material/rocket_launch:"))
+    pages = {"Pages": entries}
 
 # 執行導覽
 pg = st.navigation(pages)
