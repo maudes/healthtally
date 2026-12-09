@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 import streamlit as st
 import requests
 import pandas as pd
@@ -49,8 +51,9 @@ def auto_refresh(method, url, params=None):
 record_url = f"{API_URL}/api/chart/me"
 
 # Select date range
-start_date = st.date_input("Start Date")
-end_date = st.date_input("End Date")
+today = date.today()
+start_date = st.date_input("Start Date", value=today - timedelta(days=30))
+end_date = st.date_input("End Date", value=today)
 
 # Call API
 params = {
@@ -62,27 +65,15 @@ response = auto_refresh("get", record_url, params=params)
 
 if response.status_code == 200:
     df = pd.DataFrame(response.json())
-    if "created_at" in df.columns:
-        df["created_at"] = pd.to_datetime(df["created_at"])
-    else:
+    if df.empty:
         st.warning("No data available for the selected date range.")
+        st.stop()
+    df["created_at"] = pd.to_datetime(df["created_at"])
 
-    # Summary Section
     st.subheader("Summary Statistics")
-    st.write("Descriptive statistics of your health records:")
-    if len(df) >= 1 or df.columns.empty:
-        st.warning("No data available for the selected date range.")
-    else:
-        st.dataframe(df.describe())
-
-    st.write("Column Details:")
-    column_info = pd.DataFrame({
-        "Column": df.columns,
-        "Data Type": df.dtypes.astype(str),
-        "Missing Values": df.isnull().sum(),
-        "Unique Values": df.nunique()
-    })
-    st.dataframe(column_info)
+    st.write(f"{len(df)} days of records between {start_date} and {end_date}.")
+    numbers = df.drop(columns=["user_id", "created_at"]).dropna(axis=1, how="all")
+    st.dataframe(numbers.describe().round(1))
 
     # Blood Pressure Chart
     st.subheader("Blood Pressure Over Time")
@@ -95,7 +86,7 @@ if response.status_code == 200:
         ax1.legend()
         st.pyplot(fig1)
     else:
-        st.warning("Not enough data to plot Heart Rate chart.")
+        st.warning("Not enough data to plot the blood pressure chart.")
 
     # Heart Rate Chart
     st.subheader("Heart Rate Over Time")
@@ -107,6 +98,18 @@ if response.status_code == 200:
         st.pyplot(fig2)
     else:
         st.warning("Not enough data to plot Heart Rate chart.")
+
+    # Glucose Chart
+    st.subheader("Blood Glucose Over Time")
+    if all(col in df.columns for col in ["pre_glucose", "post_glucose"]):
+        fig3, ax3 = plt.subplots()
+        ax3.plot(df["created_at"], df["pre_glucose"], label="Before meal", color="orange")
+        ax3.plot(df["created_at"], df["post_glucose"], label="After meal", color="purple")
+        ax3.axhline(100, color="gray", linestyle="--", label="Fasting upper limit")
+        ax3.legend()
+        st.pyplot(fig3)
+    else:
+        st.warning("Not enough data to plot the glucose chart.")
 
 else:
     st.error("Failed to retrieve data.")

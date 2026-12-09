@@ -6,6 +6,10 @@ from api_config import API_URL
 st.set_page_config(page_title="Login")
 st.title("Login")
 
+notice = st.session_state.pop("notice", None)
+if notice:
+    st.warning(notice)
+
 # Which logins are on depends on the setup (see the setup wizard)
 options = {"passphrase_login": False, "email_otp_login": True}
 try:

@@ -84,3 +84,4 @@ tmp/
 
 # Local user data and settings (HealthTally Phase 2)
 data/
+demo/demo-data.json
