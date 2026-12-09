@@ -1,7 +1,7 @@
-# HealthTally diagrams (Phase 2 design)
+# HealthTally diagrams (Phase 2)
 
-Status: draft for review. These describe the Phase 2 target, not what is implemented today.
-Phase 1 is the existing flow. Phase 2 is what is new.
+Status: these match the implemented Phase 2 behaviour.
+Phase 1 is the original flow. Phase 2 is what was added.
 
 The overall block diagram is a separate file: [architecture.svg](architecture.svg).
 
@@ -20,7 +20,7 @@ Contents
 
 ## 1. Swimlane: login, daily record, export
 
-Purple blocks are new in Phase 2, green is the existing Phase 1 flow. The three parts below are steps in one session and are not project phases. SMTP and Inbox are separate lanes on purpose: the OTP leaves the system through SMTP and only then reaches the user.
+Purple blocks are new in Phase 2, green is the existing Phase 1 flow. The three parts below are steps in one session and are not project phases. SMTP and Inbox are separate lanes on purpose: the OTP leaves the system through SMTP and only then reaches the user. Part 3 shows the email code. When email login is off (a local vault), the same step asks for the passphrase instead and the SMTP and Inbox lanes are not used.
 
 ```mermaid
 sequenceDiagram
@@ -35,9 +35,9 @@ sequenceDiagram
     rect rgb(238, 237, 254)
     Note over U,I: Part 1 - Login (passphrase shown, Phase 2)
     U->>S: Passphrase
-    S->>F: POST login
-    F->>D: Check hash
-    F-->>S: Access token
+    S->>F: POST /api/vault/login
+    F->>D: Unwrap data key
+    F-->>S: Access and refresh token
     end
 
     rect rgb(225, 245, 238)
@@ -48,15 +48,17 @@ sequenceDiagram
     end
 
     rect rgb(238, 237, 254)
-    Note over U,I: Part 3 - Export with email OTP (Phase 2)
+    Note over U,I: Part 3 - Export behind a step-up check (Phase 2)
     U->>S: Click export
-    S->>F: Request export
+    S->>F: Request step-up
     F->>M: Send OTP
     M->>I: Deliver
     I-->>U: Read code
     U->>S: Enter code
     S->>F: Verify code
-    F->>D: Check OTP, read data
+    F->>D: Check OTP, grant once
+    S->>F: GET export
+    F->>D: Read data
     F-->>S: JSON or FHIR
     S-->>U: Download file
     end
@@ -91,13 +93,13 @@ sequenceDiagram
     F-->>S: Access token
 ```
 
-Compare with the passphrase login in diagram 1: four steps, no SMTP, no network needed.
+Compare with the passphrase login in diagram 1: four steps, no SMTP, no network needed. This flow is only available when email login is on and the data is not encrypted.
 
 ---
 
 ## 3. Swimlane: encrypted vault unlock
 
-Applies when data storage is SQLite + SQLCipher. The service starts locked. A wrong passphrase fails at the read test, because the key is derived from the passphrase. No password hash is stored for verification.
+Applies when data storage is SQLite + SQLCipher. The service starts locked and answers 423 until unlocked. The passphrase goes through Argon2id and unwraps a random data key; a wrong passphrase fails right there, because no password hash is stored for checking. The data key then opens the database. The same key is also stored wrapped under the recovery key. The vault locks itself again after 15 idle minutes.
 
 ```mermaid
 sequenceDiagram
@@ -117,9 +119,9 @@ sequenceDiagram
     rect rgb(238, 237, 254)
     Note over U,E: Part 2 - Unlock with passphrase
     U->>S: Passphrase
-    S->>F: POST unlock
-    Note over F: Argon2id derives the key
-    F->>E: Key + test read
+    S->>F: POST /api/vault/login
+    Note over F: Argon2id derives the key, unwraps the data key
+    F->>E: Open with the data key
     E-->>F: Read OK
     F-->>S: Unlocked, token
     end
@@ -127,17 +129,16 @@ sequenceDiagram
     rect rgb(250, 236, 231)
     Note over U,E: Part 3 - Alt, wrong passphrase
     U->>S: Wrong passphrase
-    S->>F: POST unlock
-    F->>E: Key + test read
-    E-->>F: Read fails
-    F-->>S: Wrong, wait longer
-    S-->>U: Retry after wait
+    S->>F: POST /api/vault/login
+    Note over F: Unwrap fails
+    F-->>S: 401, then 429 with a growing wait
+    S-->>U: Retry after wait, locked after 5 tries
     end
 ```
 
 ---
 
-## 4. Swimlane: export OTP failure paths
+## 4. Swimlane: OTP failure paths
 
 ```mermaid
 sequenceDiagram
@@ -164,7 +165,7 @@ sequenceDiagram
     end
 ```
 
-The numbers (5 minutes, 3 tries, 30 minute lock) are proposed defaults, not final.
+The numbers (5 minutes, 3 tries, 30 minute lock) are the defaults and can be changed in the settings file. The lock is per email address. The passphrase check has its own limit: 5 wrong tries, with a wait that doubles from 1 second.
 
 ---
 
@@ -172,15 +173,14 @@ The numbers (5 minutes, 3 tries, 30 minute lock) are proposed defaults, not fina
 
 ```mermaid
 flowchart TD
-    A["1. Setup code<br/>localhost only"] --> B["2. Data location<br/>this device or shared"]
-    B --> C["3. Pick a preset<br/>local, cloud, mix, advanced"]
-    C --> D["4. Unlock secret<br/>passphrase + recovery key"]
-    D --> E["5. Verify email<br/>OTP, required"]
-    E --> F["6. Run tests<br/>SMTP, database"]
-    F --> G["7. Lock setup<br/>close the setup API"]
+    A["1. Setup code<br/>printed in the server console"] --> B["2. Pick a preset<br/>local, cloud, hybrid, advanced"]
+    B --> C["3. Passphrase<br/>and an optional email"]
+    C --> D["4. Apply<br/>create or migrate the database,<br/>create the owner, save settings"]
+    D --> E["5. Recovery key<br/>shown once"]
+    E --> F["6. Setup closes<br/>the setup API answers 410"]
 
     classDef v2 fill:#EEEDFE,stroke:#534AB7,color:#3C3489
-    class A,B,C,D,E,F,G v2
+    class A,B,C,D,E,F v2
 ```
 
 Presets
@@ -188,25 +188,35 @@ Presets
 | Preset | Login | Token store | Data storage |
 |---|---|---|---|
 | Local vault | Passphrase | LocalKV | SQLite + SQLCipher |
-| Cloud connected (the Phase 1 setup) | Email OTP | Upstash | Postgres |
-| Hybrid | Passphrase + Email OTP | LocalKV | SQLite (encryption optional) |
+| Cloud connected (the Phase 1 setup) | Email OTP | Upstash | Postgres from `.env` |
+| Hybrid | Passphrase + Email OTP | LocalKV | SQLite, not encrypted |
 | Advanced | pick each | pick each | pick each |
 
-Rules: choosing encrypted storage forces passphrase login, because Email OTP cannot derive the key. Every preset requires a verified email. Setup binds to localhost only and needs a one-time code printed by the server, then the setup API closes.
+Rules: choosing encrypted storage forces passphrase login and turns Email OTP login off, because an emailed code cannot derive the key. The email is optional when the passphrase is the only login; without one, the owner gets a placeholder address and the passphrase is the second check. Setup binds to localhost only and needs the one-time code printed by the server (5 wrong codes issue a new one). If applying fails, the database and settings are rolled back. The cloud preset does not test the Redis or database credentials.
 
 ---
 
 ## 6. Structure: settings page and verification tiers
 
+The page is called Profile & Settings and has three tabs. Settings are owner-only (the first account); every user has the Profile tab.
+
 ```mermaid
 flowchart TB
-    subgraph Settings["Settings page"]
+    subgraph Profile["Tab: Profile"]
+        direction LR
+        R["Name, birthday, body data"]:::sess
+        M["Email change"]:::otp
+        Z["Delete account"]:::sess
+    end
+    subgraph Security["Tab: Login and security"]
         direction LR
         L["Login methods<br/>add or remove"]:::pass
         P["Passphrase<br/>change, new key"]:::pass
-        E["Email and SMTP<br/>old and new verified"]:::otp
         T["Token store<br/>switch, signs out"]:::sess
-        S["Data storage<br/>switch, encrypt"]:::otp
+    end
+    subgraph Data["Tab: Data"]
+        direction LR
+        S["Data storage<br/>shown; moving = export, then import"]:::sess
         X["Export and import<br/>JSON or FHIR"]:::otp
     end
 
@@ -217,8 +227,8 @@ flowchart TB
 
 | Colour | Verification needed | Sections |
 |---|---|---|
-| Orange | Email OTP | Email and SMTP, data storage, export and import |
+| Orange | Email OTP | Email change, export and import |
 | Green | Current passphrase | Login methods, passphrase |
-| Grey | Active session only | Token store |
+| Grey | Active session only | Token store, profile fields, storage view |
 
-Where no passphrase exists (email-only setup), the "current passphrase" tier falls back to Email OTP.
+Fallbacks: where no passphrase exists (email-only setup), the green tier falls back to Email OTP. When a vault has email login off (a local vault), the orange tier asks for the passphrase instead, because no code can be delivered.
