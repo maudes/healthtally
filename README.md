@@ -92,7 +92,7 @@ Candidate libraries for the new parts, to be confirmed when implementing, are `a
 
 ![HealthTally architecture](docs/architecture.svg)
 
-Swimlane and flow diagrams (Mermaid, rendered by GitHub) are in [docs/diagrams.md](docs/diagrams.md).
+Flow diagrams (Mermaid, rendered by GitHub) are in [docs/diagrams.md](docs/diagrams.md).
 
 ---
 

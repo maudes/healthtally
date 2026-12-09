@@ -9,16 +9,16 @@ The overall block diagram is a separate file: [architecture.svg](architecture.sv
 
 Contents
 
-1. [Swimlane: login, daily record, export](#1-swimlane-login-daily-record-export)
-2. [Swimlane: email OTP login (Phase 1)](#2-swimlane-email-otp-login-phase-1)
-3. [Swimlane: encrypted vault unlock](#3-swimlane-encrypted-vault-unlock)
-4. [Swimlane: export OTP failure paths](#4-swimlane-export-otp-failure-paths)
-5. [Flow: first-run setup wizard](#5-flow-first-run-setup-wizard)
-6. [Structure: settings page and verification tiers](#6-structure-settings-page-and-verification-tiers)
+1. [Login, daily record, export](#1-login-daily-record-export)
+2. [Email OTP login (Phase 1)](#2-email-otp-login-phase-1)
+3. [Encrypted vault unlock](#3-encrypted-vault-unlock)
+4. [OTP failure paths](#4-otp-failure-paths)
+5. [First-run setup wizard](#5-first-run-setup-wizard)
+6. [Settings page and verification tiers](#6-settings-page-and-verification-tiers)
 
 ---
 
-## 1. Swimlane: login, daily record, export
+## 1. Login, daily record, export
 
 Purple blocks are new in Phase 2, green is the existing Phase 1 flow. The three parts below are steps in one session and are not project phases. SMTP and Inbox are separate lanes on purpose: the OTP leaves the system through SMTP and only then reaches the user. Part 3 shows the email code. When email login is off (a local vault), the same step asks for the passphrase instead and the SMTP and Inbox lanes are not used.
 
@@ -66,7 +66,7 @@ sequenceDiagram
 
 ---
 
-## 2. Swimlane: email OTP login (Phase 1)
+## 2. Email OTP login (Phase 1)
 
 The existing flow: `login-request` returns an OTP token, `verify` takes the token plus the code and returns the access token.
 
@@ -97,7 +97,7 @@ Compare with the passphrase login in diagram 1: four steps, no SMTP, no network 
 
 ---
 
-## 3. Swimlane: encrypted vault unlock
+## 3. Encrypted vault unlock
 
 Applies when data storage is SQLite + SQLCipher. The service starts locked and answers 423 until unlocked. The passphrase goes through Argon2id and unwraps a random data key; a wrong passphrase fails right there, because no password hash is stored for checking. The data key then opens the database. The same key is also stored wrapped under the recovery key. The vault locks itself again after 15 idle minutes.
 
@@ -138,7 +138,7 @@ sequenceDiagram
 
 ---
 
-## 4. Swimlane: OTP failure paths
+## 4. OTP failure paths
 
 ```mermaid
 sequenceDiagram
@@ -169,7 +169,7 @@ The numbers (5 minutes, 3 tries, 30 minute lock) are the defaults and can be cha
 
 ---
 
-## 5. Flow: first-run setup wizard
+## 5. First-run setup wizard
 
 ```mermaid
 flowchart TD
@@ -196,7 +196,7 @@ Rules: choosing encrypted storage forces passphrase login and turns Email OTP lo
 
 ---
 
-## 6. Structure: settings page and verification tiers
+## 6. Settings page and verification tiers
 
 The page is called Profile & Settings and has three tabs. Settings are owner-only (the first account); every user has the Profile tab.
 
