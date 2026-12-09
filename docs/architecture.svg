@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="700" viewBox="0 0 680 700" role="img">
-  <title>CarePilot architecture, Phase 1 and Phase 2</title>
+  <title>HealthTally architecture, Phase 1 and Phase 2</title>
   <desc>Streamlit dashboard calls a FastAPI backend (auth gate, health APIs, config API, data import and export). Login method, token store and data storage are independent options set by config; login methods can both be enabled. A verified email plus SMTP is required in every setup. Export, import and storage switch require an email OTP step-up and produce or consume a JSON or FHIR file.</desc>
   <style>
     text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }

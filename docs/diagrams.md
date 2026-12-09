@@ -68,7 +68,7 @@ sequenceDiagram
 
 ## 2. Email OTP login (Phase 1)
 
-The existing flow: `login-request` returns an OTP token, `verify` takes the token plus the code and returns the access token.
+The existing flow: `login-request` returns an OTP token, `verify` takes the token plus the code and returns the access and refresh tokens. In the dashboard both steps happen on the Sign in page.
 
 ```mermaid
 sequenceDiagram
