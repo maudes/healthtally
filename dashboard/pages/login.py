@@ -1,10 +1,12 @@
-# pages/login.py
-import streamlit as st
+# Sign in: one page for every way in. Which forms show depends on the setup
+# (passphrase, email code, or both). The email code is entered on this same
+# page, so there is no separate verify page.
 import requests
+import streamlit as st
 from api_config import API_URL
 
-st.set_page_config(page_title="Login")
-st.title("Login")
+st.set_page_config(page_title="Sign in")
+st.title("Sign in")
 
 notice = st.session_state.pop("notice", None)
 if notice:
@@ -16,57 +18,97 @@ try:
     options = requests.get(f"{API_URL}/api/vault/status", timeout=5).json()
     setup = requests.get(f"{API_URL}/api/setup/status", timeout=5).json()
     if not setup.get("setup_completed"):
-        st.info("First time here? Open the Setup page to choose how to use HealthTally.")
+        st.info("First time here? Open **Set up** in the sidebar to choose how to use HealthTally.")
 except requests.RequestException:
-    pass
+    st.error("Cannot reach the HealthTally server. Is the backend running?")
+    st.stop()
 
 
-def email_login():
-    email = st.text_input("Email")
-    if st.button("Send OTP"):
-        res = requests.post(
-            f"{API_URL}/api/auth/login-request",
-            json={"email": email}
-        )
+def sign_in_with(tokens):
+    st.session_state.access_token = tokens["access_token"]
+    st.session_state.refresh_token = tokens["refresh_token"]
+    st.session_state.logged_in = True
+    for key in ("otp_email", "otp_token", "otp_mode"):
+        st.session_state.pop(key, None)
+    st.rerun()
+
+
+def error_text(res, fallback):
+    try:
+        return res.json().get("detail", fallback)
+    except ValueError:
+        return fallback
+
+
+def passphrase_form():
+    with st.form("passphrase_form"):
+        passphrase = st.text_input("Passphrase", type="password")
+        go = st.form_submit_button("Sign in", type="primary")
+    if not go:
+        return
+    res = requests.post(f"{API_URL}/api/vault/login", json={"passphrase": passphrase}, timeout=60)
+    if res.status_code == 200:
+        sign_in_with(res.json())
+    elif res.status_code == 429:
+        st.error(f"Too many attempts. Try again in {res.headers.get('Retry-After', 'a while')} seconds.")
+    else:
+        st.error(error_text(res, "Sign in failed"))
+
+
+def email_form():
+    # Step 2: a code was sent, ask for it here
+    if st.session_state.get("otp_token"):
+        st.write(f"We sent a code to `{st.session_state.otp_email}`. It is valid for a few minutes.")
+        with st.form("code_form"):
+            code = st.text_input("Code", max_chars=8)
+            verify = st.form_submit_button("Verify and sign in", type="primary")
+        if verify:
+            res = requests.post(
+                f"{API_URL}/api/auth/verify",
+                params={"mode": st.session_state.otp_mode},
+                json={"otp": code, "token": st.session_state.otp_token},
+                timeout=30,
+            )
+            if res.status_code == 200:
+                sign_in_with(res.json())
+            else:
+                st.error(error_text(res, "Verification failed"))
+        if st.button("Use another email"):
+            for key in ("otp_email", "otp_token", "otp_mode"):
+                st.session_state.pop(key, None)
+            st.rerun()
+        return
+
+    # Step 1: ask for the email and send a code
+    kind = st.segmented_control(
+        "Account", ["I have an account", "Create an account"],
+        default="I have an account", label_visibility="collapsed",
+    ) or "I have an account"
+    registering = kind == "Create an account"
+    with st.form("email_form"):
+        email = st.text_input("Email")
+        go = st.form_submit_button("Send code", type="primary")
+    if go:
+        path = "register-request" if registering else "login-request"
+        res = requests.post(f"{API_URL}/api/auth/{path}", json={"email": email}, timeout=30)
         if res.status_code == 200:
             st.session_state.otp_email = email
             st.session_state.otp_token = res.json()["token"]
-            st.session_state.mode = "login"
-            st.switch_page("pages/verify.py")
-        else:
-            st.error(res.json()["detail"])
-
-
-def passphrase_login():
-    passphrase = st.text_input("Passphrase", type="password")
-    if st.button("Log in"):
-        res = requests.post(
-            f"{API_URL}/api/vault/login",
-            json={"passphrase": passphrase},
-            timeout=60,
-        )
-        if res.status_code == 200:
-            st.session_state.access_token = res.json()["access_token"]
-            st.session_state.refresh_token = res.json()["refresh_token"]
-            st.session_state.logged_in = True
-            st.success("Logged in.")
+            st.session_state.otp_mode = "register" if registering else "login"
             st.rerun()
-        elif res.status_code == 429:
-            wait = res.headers.get("Retry-After", "a while")
-            st.error(f"Too many attempts. Try again in {wait} seconds.")
         else:
-            st.error(res.json().get("detail", "Login failed"))
+            st.error(error_text(res, "Could not send the code"))
 
 
 use_passphrase = options.get("passphrase_login")
 use_email = options.get("email_otp_login")
 if use_passphrase and use_email:
-    tab_pass, tab_email = st.tabs(["Passphrase", "Email"])
+    tab_pass, tab_email = st.tabs(["Passphrase", "Email code"])
     with tab_pass:
-        passphrase_login()
+        passphrase_form()
     with tab_email:
-        email_login()
+        email_form()
 elif use_passphrase:
-    passphrase_login()
+    passphrase_form()
 else:
-    email_login()
+    email_form()
