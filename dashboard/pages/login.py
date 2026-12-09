@@ -1,12 +1,16 @@
 # Sign in: one page for every way in. Which forms show depends on the setup
 # (passphrase, email code, or both). The email code is entered on this same
 # page, so there is no separate verify page.
+from datetime import date
+
 import requests
 import streamlit as st
 from api_config import API_URL
 
-st.set_page_config(page_title="Sign in")
-st.title("Sign in")
+st.set_page_config(page_title="Sign in", layout="centered")
+
+st.markdown("<h1 style='text-align:center;margin-bottom:0'>HealthTally</h1>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center;color:#6b7280'>Your health data, in your hands.</p>", unsafe_allow_html=True)
 
 notice = st.session_state.pop("notice", None)
 if notice:
@@ -100,15 +104,19 @@ def email_form():
             st.error(error_text(res, "Could not send the code"))
 
 
-use_passphrase = options.get("passphrase_login")
-use_email = options.get("email_otp_login")
-if use_passphrase and use_email:
-    tab_pass, tab_email = st.tabs(["Passphrase", "Email code"])
-    with tab_pass:
+with st.container():
+    st.markdown("<h3 style='text-align:center'>Sign in</h3>", unsafe_allow_html=True)
+    use_passphrase = options.get("passphrase_login")
+    use_email = options.get("email_otp_login")
+    if use_passphrase and use_email:
+        tab_pass, tab_email = st.tabs(["Passphrase", "Email code"])
+        with tab_pass:
+            passphrase_form()
+        with tab_email:
+            email_form()
+    elif use_passphrase:
         passphrase_form()
-    with tab_email:
+    else:
         email_form()
-elif use_passphrase:
-    passphrase_form()
-else:
-    email_form()
+
+st.caption(f"© {date.today().year} HealthTally. All rights reserved.")

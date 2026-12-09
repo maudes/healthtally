@@ -39,7 +39,9 @@ else:
     if not setup_done or st.session_state.get("new_recovery_key"):
         entries.append(st.Page("pages/setup.py", title="Set up", icon=":material/rocket_launch:"))
     pages = {"Pages": entries}
+    if len(entries) == 1:
+        # One page only: no sidebar, the Sign in page is a centered card
+        st.html("<style>[data-testid='stSidebar'],[data-testid='stExpandSidebarButton'],[data-testid='stSidebarCollapsedControl']{display:none}</style>")
 
-# 執行導覽
-pg = st.navigation(pages)
+pg = st.navigation(pages, position="sidebar" if len(pages["Pages"]) > 1 else "hidden")
 pg.run()
