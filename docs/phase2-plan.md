@@ -1,6 +1,8 @@
 # Phase 2 development plan
 
-Status: all steps built (Step 0, phases A to D, and the dashboard redesign in phase E). What is left is in [Open items](#open-items). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
+The project has three phases (see the README). This plan covers Phase 2 only, and splits its work into parts A to E.
+
+Status: all steps built (Step 0, parts A to D, and the dashboard redesign in part E). What is left is in [Open items](#open-items). Scope is the two Phase 2 workstreams in the README: the local-first revamp, and import/export with FHIR.
 
 ## Decisions
 
@@ -30,7 +32,7 @@ See [`config.example.json`](../config.example.json).
 
 ## Steps
 
-Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviour must stay unchanged unless a settings file says otherwise.
+Each step is its own commit. Each part (A to D) is its own PR. Phase 1 behaviour must stay unchanged unless a settings file says otherwise.
 
 ### Step 0: Fill the empty tests (done)
 
@@ -38,7 +40,7 @@ Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviou
 - Replace the real Redis with an in-memory fake in these tests, so they run offline and later work unchanged against LocalKV.
 - Keep the existing `auth_client` fixture for authenticated routes.
 
-### Phase A: Foundation (done)
+### Part A: Foundation (done)
 
 1. **Config service.** Read and write `data/healthtally.config.json`. No file means Phase 1 behaviour. Add `data/` to `.gitignore`.
 2. **Token store abstraction.** A small interface with the five methods above. Wrap Upstash Redis as the first implementation. `get_redis_client()` picks the backend from the settings file.
@@ -46,22 +48,22 @@ Each step is its own commit. Each phase (A to D) is its own PR. Phase 1 behaviou
 4. **Data engine selection.** `db.py` builds PostgreSQL or SQLite from the settings. Then add SQLCipher for the encrypted option. SQLCipher: the `sqlcipher3` package ships prebuilt macOS wheels, so no compiling or brew is needed; it is an optional extra (`uv sync --extra encrypted`).
    Also run `alembic upgrade head` at startup for local databases, after copying the database file to a backup, so users never have to run migrations by hand. (Provisioning runs the migrations when the wizard creates or migrates a database; the automatic run at every startup, with a backup, is not built yet.)
 
-### Phase B: Login and security (done)
+### Part B: Login and security (done)
 
 5. **Passphrase login.** Argon2id key derivation, recovery key, attempt limits with backoff, idle auto-lock. Built with key wrapping: one random data key, stored encrypted under the passphrase and under the recovery key, so changing the passphrase never re-encrypts the database. The shorter token lifetime in local modes is still open.
 6. **Email OTP step-up.** (Done: tiers in `services/stepup.py`, `/api/stepup`, `require_stepup(action)` dependency, applied to change email, export and import. A vault with email login off, such as a local vault, uses the passphrase for the email-code tier, because a code cannot be delivered.) Apply the verification tiers from the README (export, import, switch storage, change email). Settle the OTP defaults here: 5 minutes valid, 3 attempts, then a 30 minute lock.
 7. **Encryption bound to the passphrase.** With encryption on, Email OTP cannot replace the passphrase. (Done: OTP login routes refuse when email OTP is off or data is encrypted; encryption requires passphrase login; the dashboard login page shows the passphrase form.)
 
-### Phase C: Interface (done)
+### Part C: Interface (done)
 
 8. **Setup wizard.** (Done: `/api/setup`, one-time code printed in the server console, `dashboard/pages/setup.py`, passphrase login on the dashboard login page; the email is optional when the passphrase is the only login, and setup rolls back if it fails. Presets: local_vault = passphrase + encrypted SQLite + LocalKV; cloud = Phase 1; hybrid = both logins + plain SQLite + LocalKV; advanced = pick each.) Localhost only, one-time code, closes after use. Presets: Local vault, Cloud connected, Hybrid, Advanced.
-9. **Settings page.** (Done: `/api/settings` and `dashboard/pages/settings.py`, now the tabbed Profile & Settings page (Profile, Login and security, Data), for login methods, first passphrase, token store; change passphrase and change email reuse the existing endpoints. Owner only. Switching data storage moves rows between databases, so it ships with Phase D as export then import, not as a separate copy tool.) Change login, passphrase, email, token store, data storage. Entry points for export and import.
+9. **Settings page.** (Done: `/api/settings` and `dashboard/pages/settings.py`, now the tabbed Profile & Settings page (Profile, Login and security, Data), for login methods, first passphrase, token store; change passphrase and change email reuse the existing endpoints. Owner only. Switching data storage moves rows between databases, so it ships with Part D as export then import, not as a separate copy tool.) Change login, passphrase, email, token store, data storage. Entry points for export and import.
 
-### Phase D: FHIR (done)
+### Part D: FHIR (done)
 
 10. **JSON export/import, then FHIR Bundle.** (JSON done: `/api/exchange/export/json` and `/import/json`, both behind step-up; import checks the whole file first, writes all or nothing, skips or overwrites days that already exist, applies profile and goal only when asked. FHIR Bundle done: `/api/exchange/export/fhir` and `/import/fhir`, R4B via `fhir.resources`, codes in `services/fhir_codes.py` with their sources; import only reads vitals, never touches the daily log.) Observation resources for blood pressure, heart rate, temperature, SpO2 and glucose, with codes checked against the official tables, using `fhir.resources`. Export and import go through the step 6 verification.
 
-### Phase E: Dashboard (done)
+### Part E: Dashboard (done)
 
 Added after the first hands-on testing.
 
