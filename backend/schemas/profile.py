@@ -1,8 +1,13 @@
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, TypeAdapter, field_validator
 from uuid import UUID
 from datetime import datetime, date
 from enum import Enum
 from typing import Optional
+
+
+# Placeholder owner email of a local vault set up without an address. The
+# email validator rejects the reserved .local name, so it is let through here.
+LOCAL_OWNER_EMAIL = "owner@healthtally.local"
 
 
 class GenderEnum(str, Enum):
@@ -41,4 +46,11 @@ class ProfileRead(ProfileBase):
 
 # For Profile form update
 class UserProfileUpdate(ProfileBase):
-    email: Optional[EmailStr]
+    email: Optional[str] = None
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value):
+        if value is None or value == LOCAL_OWNER_EMAIL:
+            return value
+        return str(TypeAdapter(EmailStr).validate_python(value))

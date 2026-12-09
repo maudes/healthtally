@@ -23,6 +23,8 @@ class UserUpdate(BaseModel):
 
 # Auto-created by DB; return to the front-end
 class UserRead(UserBase):
+    # Output only: plain text, so a stored address is never rejected on the way out
+    email: str
     id: UUID
     created_at: datetime
     updated_at: datetime

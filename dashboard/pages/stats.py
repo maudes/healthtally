@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import streamlit as st
 import requests
 import pandas as pd
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 from api_config import API_URL
 
@@ -47,6 +48,23 @@ def auto_refresh(method, url, params=None):
     return response
 
 
+plt.rcParams.update({
+    "font.size": 12, "axes.titlesize": 14, "axes.labelsize": 12,
+    "xtick.labelsize": 11, "ytick.labelsize": 11, "legend.fontsize": 10,
+})
+
+
+def tidy(fig, ax, ylabel):
+    """Readable dates: a few ticks, short labels, no overlap."""
+    ax.set_ylabel(ylabel)
+    locator = mdates.AutoDateLocator(minticks=4, maxticks=8)
+    ax.xaxis.set_major_locator(locator)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+    ax.grid(alpha=0.3)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=4, frameon=False)
+    fig.tight_layout()
+
+
 # API endpoint
 record_url = f"{API_URL}/api/chart/me"
 
@@ -78,12 +96,12 @@ if response.status_code == 200:
     # Blood Pressure Chart
     st.subheader("Blood Pressure Over Time")
     if not df.empty and all(col in df.columns for col in ["created_at", "systolic_bp", "diastolic_bp"]):
-        fig1, ax1 = plt.subplots()
+        fig1, ax1 = plt.subplots(figsize=(9, 4.5))
         ax1.plot(df["created_at"], df["systolic_bp"], label="Systolic BP", color="red")
         ax1.plot(df["created_at"], df["diastolic_bp"], label="Diastolic BP", color="blue")
         ax1.axhline(120, color="gray", linestyle="--", label="Normal Systolic")
         ax1.axhline(80, color="gray", linestyle=":", label="Normal Diastolic")
-        ax1.legend()
+        tidy(fig1, ax1, "mmHg")
         st.pyplot(fig1)
     else:
         st.warning("Not enough data to plot the blood pressure chart.")
@@ -91,10 +109,10 @@ if response.status_code == 200:
     # Heart Rate Chart
     st.subheader("Heart Rate Over Time")
     if not df.empty and all(col in df.columns for col in ["created_at", "heart_rate"]):
-        fig2, ax2 = plt.subplots()
+        fig2, ax2 = plt.subplots(figsize=(9, 4.5))
         ax2.plot(df["created_at"], df["heart_rate"], label="Heart Rate", color="green")
         ax2.axhline(75, color="gray", linestyle="--", label="Normal Heart Rate")
-        ax2.legend()
+        tidy(fig2, ax2, "beats per minute")
         st.pyplot(fig2)
     else:
         st.warning("Not enough data to plot Heart Rate chart.")
@@ -102,11 +120,11 @@ if response.status_code == 200:
     # Glucose Chart
     st.subheader("Blood Glucose Over Time")
     if all(col in df.columns for col in ["pre_glucose", "post_glucose"]):
-        fig3, ax3 = plt.subplots()
+        fig3, ax3 = plt.subplots(figsize=(9, 4.5))
         ax3.plot(df["created_at"], df["pre_glucose"], label="Before meal", color="orange")
         ax3.plot(df["created_at"], df["post_glucose"], label="After meal", color="purple")
         ax3.axhline(100, color="gray", linestyle="--", label="Fasting upper limit")
-        ax3.legend()
+        tidy(fig3, ax3, "mg/dL")
         st.pyplot(fig3)
     else:
         st.warning("Not enough data to plot the glucose chart.")

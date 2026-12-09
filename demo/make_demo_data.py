@@ -1,4 +1,5 @@
-# Writes demo/demo-data.json: a profile and ~45 days of made-up records, in
+# Writes demo/demo-data.json: a profile and ~45 days of made-up records,
+# every field filled on every day (two days have no record at all), in
 # the HealthTally export format. Import it on the Settings page.
 import json
 import random
@@ -17,7 +18,7 @@ MEALS = [
     "Congee, tofu, greens",
     "Noodle soup, boiled egg, fruit",
 ]
-NOTES = ["", "", "Slept well", "Short walk after dinner", "Felt tired in the afternoon", "Skipped breakfast"]
+NOTES = ["Slept well", "Short walk after dinner", "Felt tired in the afternoon", "Skipped breakfast", "Light cough, no fever"]
 records = []
 for i in range(DAYS, 0, -1):
     d = today - timedelta(days=i)
@@ -35,9 +36,6 @@ for i in range(DAYS, 0, -1):
         "temperature_celsius": round(random.uniform(36.2, 37.0), 1),
         "spo2": random.choice([96, 97, 97, 98, 98, 99]),
     }
-    if i % 9 == 0:  # some days only a few readings
-        vital["post_glucose"] = None
-        vital["temperature_celsius"] = None
     records.append({
         "record_date": d.isoformat(),
         "vital_sign": vital,
