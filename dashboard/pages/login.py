@@ -9,6 +9,8 @@ from api_config import API_URL
 
 st.set_page_config(page_title="Sign in", layout="centered")
 
+# A narrow column, so the title, the form and the footer line up
+st.html("<style>.block-container{max-width:460px}</style>")
 st.markdown("<h1 style='text-align:center;margin-bottom:0'>HealthTally</h1>", unsafe_allow_html=True)
 st.markdown("<p style='text-align:center;color:#6b7280'>Your health data, in your hands.</p>", unsafe_allow_html=True)
 
@@ -105,7 +107,6 @@ def email_form():
 
 
 with st.container():
-    st.markdown("<h3 style='text-align:center'>Sign in</h3>", unsafe_allow_html=True)
     use_passphrase = options.get("passphrase_login")
     use_email = options.get("email_otp_login")
     if use_passphrase and use_email:
@@ -119,4 +120,4 @@ with st.container():
     else:
         email_form()
 
-st.caption(f"© {date.today().year} HealthTally. All rights reserved.")
+st.markdown(f"<p style='text-align:center;color:#6b7280;font-size:0.85rem'>© {date.today().year} HealthTally. All rights reserved.</p>", unsafe_allow_html=True)
