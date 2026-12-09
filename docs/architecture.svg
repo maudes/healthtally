@@ -59,7 +59,7 @@
   <text class="s1" x="292" y="339" text-anchor="middle" dominant-baseline="central">SMTP sends the code</text>
   <text class="th" x="405" y="330" text-anchor="middle" dominant-baseline="central">+</text>
   <rect class="v2" x="415" y="304" width="205" height="52" rx="8"/>
-  <text class="t2" x="517" y="321" text-anchor="middle" dominant-baseline="central">Passphrase or PIN</text>
+  <text class="t2" x="517" y="321" text-anchor="middle" dominant-baseline="central">Passphrase</text>
   <text class="s2" x="517" y="339" text-anchor="middle" dominant-baseline="central">Argon2id, idle lock</text>
 
   <text class="th" x="56" y="386" dominant-baseline="central">Token store</text>
@@ -81,17 +81,17 @@
   <text class="s2" x="517" y="467" text-anchor="middle" dominant-baseline="central">Local file, encrypted</text>
 
   <text class="th" x="56" y="514" dominant-baseline="central">Email</text>
-  <text class="ts" x="56" y="532" dominant-baseline="central">Required for all</text>
+  <text class="ts" x="56" y="532" dominant-baseline="central">Optional locally</text>
   <rect class="v2" x="190" y="496" width="430" height="52" rx="8"/>
-  <text class="t2" x="405" y="513" text-anchor="middle" dominant-baseline="central">Verified email + SMTP</text>
-  <text class="s2" x="405" y="531" text-anchor="middle" dominant-baseline="central">Required in every setup</text>
+  <text class="t2" x="405" y="513" text-anchor="middle" dominant-baseline="central">Email + SMTP</text>
+  <text class="s2" x="405" y="531" text-anchor="middle" dominant-baseline="central">Only for email login and codes</text>
 
   <path class="arr" d="M610 166 L664 166 L664 616 L642 616" marker-end="url(#arrow)"/>
   <line class="arr" x1="495" y1="588" x2="495" y2="550" marker-end="url(#arrow)"/>
 
   <rect class="v2" x="350" y="588" width="290" height="56" rx="8"/>
-  <text class="t2" x="495" y="606" text-anchor="middle" dominant-baseline="central">Email OTP step-up</text>
-  <text class="s2" x="495" y="624" text-anchor="middle" dominant-baseline="central">Export, import, storage</text>
+  <text class="t2" x="495" y="606" text-anchor="middle" dominant-baseline="central">Step-up check</text>
+  <text class="s2" x="495" y="624" text-anchor="middle" dominant-baseline="central">Email code or passphrase</text>
   <line class="arr" x1="350" y1="616" x2="322" y2="616" marker-end="url(#arrow)"/>
   <rect class="box" x="40" y="588" width="280" height="56" rx="8"/>
   <text class="th" x="180" y="606" text-anchor="middle" dominant-baseline="central">Data file</text>

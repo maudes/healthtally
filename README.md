@@ -93,7 +93,7 @@ The new parts use `argon2-cffi`, `sqlcipher3` (optional extra `encrypted`), and 
 
 ![HealthTally architecture](docs/architecture.svg)
 
-Swimlane and flow diagrams (Mermaid, rendered by GitHub) are in [docs/diagrams.md](docs/diagrams.md).
+Flow diagrams (Mermaid, rendered by GitHub) are in [docs/diagrams.md](docs/diagrams.md).
 
 ---
 

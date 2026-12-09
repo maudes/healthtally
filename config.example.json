@@ -3,7 +3,7 @@
   "setup_completed": false,
   "login": {
     "passphrase": true,
-    "email_otp": true
+    "email_otp": false
   },
   "token_store": "localkv",
   "data_storage": {
