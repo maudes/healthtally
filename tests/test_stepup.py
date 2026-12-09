@@ -219,3 +219,18 @@ def test_otp_cannot_stand_in_once_a_passphrase_exists(
         client, logged_in.headers, "change_passphrase", otp="12345678"
     )
     assert response.status_code == 422  # needs the passphrase, not an OTP
+
+
+def test_passphrase_vault_without_email_login_uses_passphrase_for_otp_actions():
+    from backend.config.app_config import AppConfig
+    from backend.services import stepup
+
+    config = AppConfig()
+    config.vault.configured = True
+    config.login.passphrase = True
+    config.login.email_otp = False
+    for action in ("export", "import", "switch_data_storage", "change_email"):
+        assert stepup.required_method(action, config) == "passphrase"
+
+    config.login.email_otp = True  # email login still on: email code stays
+    assert stepup.required_method("export", config) == "otp"

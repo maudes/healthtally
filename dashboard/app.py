@@ -19,12 +19,11 @@ with st.sidebar:
 if st.session_state.logged_in:
     pages = {
         "Pages": [
-            st.Page("pages/home.py", title="Home"),
-            st.Page("pages/settings.py", title="Profile & Settings"),
-            st.Page("pages/daily.py", title="My Daily Record"),
-            st.Page("pages/history.py", title="My History"),
-            st.Page("pages/stats.py", title="My Health Statistics"),
-            st.Page("pages/logout.py", title="Logout"),
+            st.Page("pages/home.py", title="Home", icon=":material/home:"),
+            st.Page("pages/records.py", title="Records", icon=":material/edit_note:"),
+            st.Page("pages/stats.py", title="Statistics", icon=":material/monitoring:"),
+            st.Page("pages/settings.py", title="Profile & Settings", icon=":material/settings:"),
+            st.Page("pages/logout.py", title="Logout", icon=":material/logout:"),
         ]
     }
 else:

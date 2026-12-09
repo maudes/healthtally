@@ -29,6 +29,8 @@ Thumbs.db
 
 # Streamlit 快取與設定
 .streamlit/config.toml
+# the theme file holds no secrets, so it is tracked
+!.streamlit/config.toml
 .streamlit/secrets.toml
 .streamlit/*.json
 
