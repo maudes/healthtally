@@ -11,8 +11,14 @@ st.set_page_config(page_title="Sign in", layout="centered")
 
 # A narrow column, so the title, the form and the footer line up
 st.html("<style>.block-container{max-width:460px}</style>")
-st.markdown("<h1 style='text-align:center;margin-bottom:0'>HealthTally</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center;color:#6b7280'>Your health data, in your hands.</p>", unsafe_allow_html=True)
+# Plain HTML, not a Streamlit heading: headings reserve room for a hidden
+# anchor icon, which pushes centered text off to one side
+st.html(
+    "<div style='text-align:center;margin:0 0 1.2rem'>"
+    "<div style='font-size:2.6rem;font-weight:700;line-height:1.2;color:#1f2a37'>HealthTally</div>"
+    "<div style='color:#6b7280;margin-top:0.4rem'>Your health data, in your hands.</div>"
+    "</div>"
+)
 
 notice = st.session_state.pop("notice", None)
 if notice:
