@@ -11,5 +11,7 @@ class VitalSignChart(BaseModel):
     pre_glucose: int | None = None
     post_glucose: int | None = None
     heart_rate: int | None = None
+    temperature_celsius: float | None = None
+    spo2: int | None = None
 
     model_config = ConfigDict(from_attributes=True)

@@ -2,6 +2,7 @@
 
 import streamlit as st
 import requests
+import common
 from api_config import API_URL
 
 st.set_page_config(page_title="Logout")
@@ -27,7 +28,7 @@ if st.button("Logout"):
     try:
         res = requests.post(f"{API_URL}/api/auth/logout", headers=headers)
         if res.status_code == 200:
-            st.session_state.clear()
+            common.end_session()
             st.success("You have been logged out successfully.")
             st.rerun()
         else:

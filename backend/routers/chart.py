@@ -1,12 +1,11 @@
 # Support panda charts
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from backend.models.user import VitalSign, User
+from backend.models.user import DailyRecord, VitalSign, User
 from backend.schemas.chart import VitalSignChart
 from backend.routers.auth import get_current_user
 from backend.db import get_db
-from datetime import date
-import pandas as pd
+from datetime import date, datetime, time
 
 router = APIRouter()
 
@@ -20,26 +19,28 @@ def get_chart_date(
     end: date = Query(None),
 
 ):
-    user_query = db.query(VitalSign).filter(VitalSign.user_id == user.id)
-    # without .all() means only generate an object, no SQL abstract data
-
+    # Charts follow the day the record is for, not the moment the row was
+    # saved: imported or back-filled days would otherwise pile up on one date
+    user_query = (
+        db.query(DailyRecord, VitalSign)
+        .join(VitalSign, DailyRecord.vital_sign_id == VitalSign.id)
+        .filter(DailyRecord.user_id == user.id)
+    )
     if start:
-        user_query = user_query.filter(VitalSign.created_at >= start)
+        user_query = user_query.filter(DailyRecord.record_date >= start)
     if end:
-        user_query = user_query.filter(VitalSign.created_at <= end)
+        user_query = user_query.filter(DailyRecord.record_date <= end)
 
-    records = user_query.order_by(VitalSign.created_at).all()
+    rows = user_query.order_by(DailyRecord.record_date).all()
 
-    # List of Dict
-    df = pd.DataFrame([{
-        "created_at": record.created_at,
-        "user_id": record.user_id,
-        "systolic_bp": record.systolic_bp,
-        "diastolic_bp": record.diastolic_bp,
-        "pre_glucose": record.pre_glucose,
-        "post_glucose": record.post_glucose,
-        "heart_rate": record.heart_rate,
-    } for record in records
-    ])
-
-    return df.to_dict(orient="records")
+    return [{
+        "created_at": datetime.combine(daily.record_date, time.min),
+        "user_id": vital.user_id,
+        "systolic_bp": vital.systolic_bp,
+        "diastolic_bp": vital.diastolic_bp,
+        "pre_glucose": vital.pre_glucose,
+        "post_glucose": vital.post_glucose,
+        "heart_rate": vital.heart_rate,
+        "temperature_celsius": vital.temperature_celsius,
+        "spo2": vital.spo2,
+    } for daily, vital in rows]
