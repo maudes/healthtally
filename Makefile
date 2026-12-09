@@ -1,8 +1,9 @@
-.PHONY: help setup install dev api ui test lint clean reset-env docker-up docker-down
+.PHONY: help setup setup-encrypted install dev api ui test lint clean reset-env docker-up docker-down
 
 help:
 	@echo "Targets:"
 	@echo "  setup       Install dependencies (including dev tools) from uv.lock"
+	@echo "  setup-encrypted  Same as setup, plus SQLCipher for the encrypted local vault"
 	@echo "  install     Install runtime dependencies only"
 	@echo "  dev         Run the FastAPI backend and the Streamlit dashboard"
 	@echo "  api / ui    Run only the backend / only the dashboard"
@@ -15,6 +16,9 @@ help:
 
 setup:
 	uv sync --frozen --extra dev
+
+setup-encrypted:
+	uv sync --frozen --extra dev --extra encrypted
 
 install:
 	uv sync --frozen --no-dev

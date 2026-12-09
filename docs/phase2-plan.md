@@ -8,7 +8,7 @@ Status: all steps built (Step 0, parts A to D, and the dashboard redesign in par
 
 | Topic | Decision |
 |---|---|
-| User settings file | `data/healthtally.config.json`, git-ignored. A committed `config.example.json` shows the shape, like `.env.example`. |
+| User settings file | `data/healthtally.config.json`, git-ignored. A committed `config.example.json` shows the shape, as a template for the file. |
 | LocalKV backend | SQLite, in its own file (`data/localkv.db`), separate from the main database so token store and data storage stay independent options. |
 | Order | Fill the empty tests first, then build. |
 | Dev and prod Redis | Currently share one Upstash database and token. Split them before real users exist. |
@@ -68,7 +68,7 @@ Each step is its own commit. Each part (A to D) is its own PR. Phase 1 behaviour
 Added after the first hands-on testing.
 
 - Stay logged in on a browser reload: a session cookie holds a random id, the tokens stay in the dashboard process (`dashboard/common.py`).
-- Profile merged into the settings page; Daily Record and History merged into one Records page.
+- Profile merged into the settings page; Daily Record and History merged into one Records page; Login, Register and Verify folded into one Sign in page (the email code is entered on the same page). The sidebar is hidden while Sign in is the only page.
 - Card-style Home, Statistics with period presets (7D to All), daily, weekly or monthly averaging with a min to max band, Altair charts, theme in `.streamlit/config.toml`.
 - Charts follow `record_date`, not the row's creation time.
 - The setup wizard's placeholder owner email (`owner@healthtally.local`) is accepted by the profile schemas.

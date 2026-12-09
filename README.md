@@ -55,8 +55,11 @@ Login, token storage, and data storage become independent options, chosen in a f
 - **Setup wizard** with presets Local vault, Cloud connected (the Phase 1 setup), Hybrid, and Advanced. It is reachable from localhost only, needs a one-time code, then closes.
 - **Profile & Settings page** with tabs: your profile, login and security (login methods, passphrase, email, token store), and data (storage, export, import).
 - **Encrypted storage** derives its key from the passphrase, so Email OTP cannot replace the passphrase when encryption is on. Without the recovery key, a forgotten passphrase means the data is lost.
+- **One Sign in page.** It shows a passphrase form, an email code form, or both as tabs, depending on the setup. The email flow (sign in or create an account, then the code) runs on the same page.
 - **Hardening** adds attempt limits with backoff and idle auto-lock (done). A shorter token lifetime in local modes is still planned.
 - **Stay logged in on reload.** The browser keeps only a random session id in a cookie; the tokens stay in the dashboard process memory. Restarting the dashboard logs everyone out.
+
+The dashboard was reworked along the way: a card-style **Home** (today at a glance), one **Records** page to view and edit any day, **Statistics** with period buttons (7 days to all) that average over weeks or months for long periods, and a combined **Profile & Settings** page.
 
 ### 2. Import and export with FHIR
 
@@ -111,7 +114,7 @@ make test     # run the tests
 
 ### First run
 
-Open the dashboard at http://localhost:8501 and go to **Setup**. The one-time setup code is printed in the terminal where the backend runs. Pick a preset (Local vault needs no cloud services), choose a passphrase, and **save the recovery key shown at the end**: without it, a forgotten passphrase means the data is lost. The encrypted local vault needs `uv sync --extra encrypted`.
+Open the dashboard at http://localhost:8501 and open **Set up** in the sidebar (it shows until setup is done). The one-time setup code is printed in the terminal where the backend runs. Pick a preset (Local vault needs no cloud services), choose a passphrase, and **save the recovery key shown at the end**: without it, a forgotten passphrase means the data is lost. The encrypted local vault needs the optional `encrypted` extra: run `make setup-encrypted` (a plain `uv sync --extra encrypted` would remove the dev tools).
 
 To try the dashboard with data, generate a sample file (about 45 days of made-up readings) and import it from Profile & Settings, tab Data, ticking *Also replace my profile and goal*:
 
