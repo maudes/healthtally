@@ -149,7 +149,7 @@ healthtally/
 │   ├── db.py                     # DB session and engine
 │   └── main.py                   # Entry point
 ├── dashboard/                    # Streamlit frontend
-│   ├── pages/                    # login, register, verify, setup, home, records, stats, settings, logout
+│   ├── pages/                    # login (sign in, create account, email code), setup, home, records, stats, settings, logout
 │   ├── common.py                 # API calls, token refresh, login that survives a reload
 │   ├── charts.py, health.py      # chart helpers, reference ranges
 │   └── profile_panel.py          # profile form (Profile tab of the settings page)
