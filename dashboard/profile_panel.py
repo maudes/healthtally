@@ -45,14 +45,19 @@ def render():
     # Extra check: changing the email asks for a code sent to the current email
     pending = st.session_state.get("pending_update")
     if pending:
-        st.info("To change your email, enter the code we just sent to your current email.")
-        code = st.text_input("Verification code", max_chars=8, key="stepup_code")
+        by_passphrase = pending.get("method") == "passphrase"
+        if by_passphrase:
+            st.info("To change your email, enter your passphrase.")
+            code = st.text_input("Passphrase", type="password", key="stepup_code")
+        else:
+            st.info("To change your email, enter the code we just sent to your current email.")
+            code = st.text_input("Verification code", max_chars=8, key="stepup_code")
         confirm_col, cancel_col = st.columns(2)
         if confirm_col.button("Confirm change"):
             check = api(
                 "post",
                 "/api/stepup/verify",
-                json={"action": pending["action"], "otp": code},
+                json={"action": pending["action"], ("passphrase" if by_passphrase else "otp"): code},
             )
             if check.status_code == 200:
                 retry = api("put", PROFILE_PATH, json=pending["payload"])
@@ -125,7 +130,7 @@ def render():
                 action = update_res.json()["detail"]["step_up"]["action"]
                 asked = api("post", "/api/stepup/request", json={"action": action})
                 if asked.status_code == 200:
-                    st.session_state["pending_update"] = {"action": action, "payload": payload}
+                    st.session_state["pending_update"] = {"action": action, "payload": payload, "method": asked.json().get("method")}
                     st.rerun()
                 else:
                     st.error(f"Could not send the code: {asked.json().get('detail', 'Unknown error')}")

@@ -29,6 +29,10 @@ def required_method(action: str, config: AppConfig) -> str:
     # except for encrypted data, where OTP never stands in for it
     if tier == "passphrase" and not config.vault.configured:
         return "passphrase" if config.encryption.enabled else "otp"
+    # A vault that cannot sign in by email (encrypted, or email login off)
+    # may have no deliverable address at all, so the passphrase is the check
+    if tier == "otp" and config.vault.configured and not config.email_otp_login_allowed:
+        return "passphrase"
     return tier
 
 

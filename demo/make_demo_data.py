@@ -44,7 +44,7 @@ for i in range(DAYS, 0, -1):
             "medication": random.random() > 0.1,
             "meals_text": random.choice(MEALS),
             "appetite_level": random.randint(2, 5),
-            "bowel_status": random.choice(["normal", "normal", "normal", "loose", "constipated"]),
+            "bowel_status": random.choice(["Normal", "Normal", "Normal", "Diarrhea", "Constipation"]),
             "mood_rate": random.randint(2, 5),
             "notes": random.choice(NOTES),
         },
